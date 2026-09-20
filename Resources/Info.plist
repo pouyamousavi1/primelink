@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>PrimeLink</string>
+    <key>CFBundleDisplayName</key>
+    <string>PrimeLink</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.pouya.primelink</string>
+    <key>CFBundleExecutable</key>
+    <string>PrimeLink</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>CFBundleIconFile</key>
+    <string>PrimeLink</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.productivity</string>
+
+    <!-- The printer speaks plain IPP over HTTP on port 631. App Transport
+         Security blocks that by default, and the failure is silent: every
+         request simply never completes. -->
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
+
+    <!-- macOS 15+ requires consent before an app may reach devices on the local
+         network. Without this key the prompt never appears and connections hang
+         with no error at all. -->
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>PrimeLink needs to reach your printer on this network to read its paper trays and send jobs.</string>
+
+    <!-- Lets a PDF be dropped on the Dock icon or opened with "Open With".
+         This alone is not enough: the app also needs an NSApplicationDelegate
+         implementing application(_:open:), or the drop silently does nothing. -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>PDF document</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.adobe.pdf</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>

@@ -1,0 +1,17 @@
+# Build output
+.build/
+.build-x86/
+Bundle/
+*.xcodeproj
+
+# The vendor's PPD, copied here only as a rollback for the queue repair.
+# It is Xerox's file, not ours, and does not belong in a repository.
+Backups/
+
+# Generated
+*.dmg
+*.icns
+*.iconset/
+
+# macOS
+.DS_Store
