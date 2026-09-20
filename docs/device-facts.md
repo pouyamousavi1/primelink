@@ -131,10 +131,15 @@ Saddle stitch by paper weight (UG p.309), in sheets:
 
 The app treats these as two separate numbers, which matters:
 
-- **25 sheets** is the default — the figure the User Guide gives for this
-  finisher (p.267).
-- **30 sheets** is the hard ceiling, enforced regardless of what is asked for,
-  because an over-limit stitch risks a stitcher jam.
+- **30 sheets** is the default — the full capacity, so a document becomes one
+  booklet whenever it physically can. Splitting costs whoever collects the
+  output more than a thicker spine costs the reader.
+- **30 sheets** is also the hard ceiling, enforced regardless of what is asked
+  for, because an over-limit stitch risks a jam.
+
+On stock heavier than about 90 g/m² the real capacity is lower — 20 at 91–105,
+15 at 106–128 — and nothing in IPP reports what weight is loaded, so the setting
+has to come down by hand. A booklet over 20 sheets gets one quiet line saying so.
 
 They were conflated at first, with a single value of 15 taken from SAG p.221
 (where the vendor's fold calibration is anchored at 2-sheet and 15-sheet stacks).
@@ -143,9 +148,9 @@ silently reduced anything above 15 — so raising it appeared to do nothing. A
 preference and a physical ceiling are different things and are now modelled
 separately.
 
-Note what this means in practice: a 127-page document is 32 sheets, which is
-over the ceiling, so it **cannot** be one booklet on this machine however the
-setting is adjusted. It becomes two of 16.
+In practice: **one booklet holds up to 120 pages**. A 127-page document is 32
+sheets, over the ceiling, so it cannot be one booklet however the setting is
+adjusted — it becomes two of 16.
 
 Other limits the app encodes:
 

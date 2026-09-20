@@ -16,7 +16,8 @@ struct CalibrationTests {
         #expect(c.emissionOrder == .outermostFirst, "8pp read 1-8 in order")
         #expect(c.bookletFinishings == [13])
         #expect(c.minimumSheetsForStaple == 2, "a one-sheet booklet folds but does not staple")
-        #expect(c.maxSheetsPerSignature == 25, "the guide's figure for this finisher")
+        #expect(c.maxSheetsPerSignature == 30,
+                "the full capacity, so a document stays one booklet whenever it can")
         #expect(c.hardwareSheetLimit == 30, "the mechanical ceiling at 60-90 g/m2")
     }
 

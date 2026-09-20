@@ -38,11 +38,11 @@ public struct BookletOptions: Hashable, Sendable {
 
     /// Sheets per booklet before it is split into several.
     ///
-    /// 25 is the figure the User Guide gives for this finisher (p.267). The
-    /// mechanical ceiling is 30 at 60–90 g/m² uncoated, dropping to 20 at
-    /// 91–105 and 15 at 106–128 (p.309), so heavy stock wants a lower value.
-    /// `DeviceCalibration` enforces the ceiling; this is only the starting
-    /// point.
+    /// Defaults to the stitcher's full capacity, so a document becomes one
+    /// booklet whenever it physically can. 30 sheets at 60–90 g/m² uncoated;
+    /// the ceiling falls to 20 at 91–105 and 15 at 106–128 (User Guide p.309),
+    /// so heavy stock needs this lowered by hand — nothing in IPP reports what
+    /// weight is actually loaded.
     public var maxSheetsPerSignature: Int
 
     /// Non-nil shrinks all content so nothing falls in the printer's
@@ -64,7 +64,7 @@ public struct BookletOptions: Hashable, Sendable {
         creepCaliper: Millimetres = Millimetres(0.1),
         creepEnabled: Bool? = nil,
         creepAutoThreshold: Int = 8,
-        maxSheetsPerSignature: Int = 25,
+        maxSheetsPerSignature: Int = 30,
         safeAreaMargin: Points? = nil,
         rotation: SheetRotation = .counterClockwise,
         backSideRotate180: Bool = false,

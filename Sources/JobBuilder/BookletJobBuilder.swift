@@ -332,6 +332,18 @@ public enum BookletJobBuilder {
             ))
         }
 
+        // The stitcher's 30-sheet capacity assumes 60-90 g/m2. It falls to 20 at
+        // 91-105 and 15 at 106-128 (User Guide p.309), and nothing in IPP
+        // reports what weight is actually loaded — so a thick booklet gets one
+        // quiet line rather than a guess.
+        if let biggest = plan.signatures.map(\.sheetCount).max(), biggest > 20 {
+            findings.append(Finding(
+                .info, .bookletSplitIntoSignatures,
+                "\(biggest) sheets in one booklet. Fine on ordinary paper; if this is "
+                    + "heavier than about 90 g/m² the stitcher takes fewer.",
+                remedy: "Lower the sheets-per-booklet setting if it jams or staples poorly."))
+        }
+
         if plan.totalBlanks > 0 {
             findings.append(Finding(
                 .info, .blankPagesAdded,

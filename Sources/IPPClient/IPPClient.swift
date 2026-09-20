@@ -20,9 +20,13 @@ public enum IPPClientError: Error, CustomStringConvertible {
         case .requestIDMismatch(let s, let r):
             return "response request-id \(r) does not match request \(s)"
         case .localNetworkLikelyDenied(let e):
+            // Two quite different causes produce the same timeout, and naming
+            // only one of them sends people to the wrong place — as it did when
+            // this Mac had simply moved to another subnet.
             return """
-                the printer did not respond. On macOS 15+ this is usually the \
-                local-network privacy prompt being denied or never shown — check \
+                the printer did not respond. Either it is not on this network — \
+                check the address, and that this Mac is on the same one — or \
+                macOS is blocking local-network access, which is under \
                 System Settings > Privacy & Security > Local Network. \
                 Underlying: \(e.localizedDescription)
                 """

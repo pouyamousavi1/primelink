@@ -42,7 +42,14 @@ public struct DeviceCalibration: Codable, Hashable, Sendable {
     /// folded but not stapled, which looks like a failure until you know.
     public var minimumSheetsForStaple: Int?
 
-    /// Preferred sheets per booklet — the default the interface starts at.
+    /// Sheets per booklet before splitting.
+    ///
+    /// Deliberately the stitcher's ceiling rather than a cautious fraction of
+    /// it, so a document becomes one booklet whenever it physically can.
+    /// Splitting is a real cost to whoever collects the output — two booklets
+    /// to keep together, or three — and a thicker spine with a slightly less
+    /// crisp fold is worth accepting to avoid it. Lower it by hand for heavy
+    /// stock, where the real limit is lower.
     public var maxSheetsPerSignature: Int
 
     /// The most sheets the stitcher will physically take. Exceeding it risks a
@@ -68,7 +75,7 @@ public struct DeviceCalibration: Codable, Hashable, Sendable {
         emissionOrder: EmissionOrder = .outermostFirst,
         bookletFinishings: [Int] = [13],
         minimumSheetsForStaple: Int? = nil,
-        maxSheetsPerSignature: Int = 25,
+        maxSheetsPerSignature: Int = 30,
         hardwareSheetLimit: Int = 30,
         notes: [String] = []
     ) {
@@ -125,7 +132,7 @@ extension DeviceCalibration {
         emissionOrder: .outermostFirst,
         bookletFinishings: [13],
         minimumSheetsForStaple: 2,
-        maxSheetsPerSignature: 25,
+        maxSheetsPerSignature: 30,
         hardwareSheetLimit: 30,
         notes: [
             "Verified on paper: device does not re-impose; two full A4 pages per A3 side.",
@@ -135,9 +142,9 @@ extension DeviceCalibration {
                 + "creased but unstapled: that is the stitcher's two-sheet minimum, not a "
                 + "missing attribute. Warn rather than appear broken.",
             "Saddle-stitch capacity: 30 sheets at 60-90 g/m2 uncoated, 25 coated, falling "
-                + "to 20 at 91-105 and 15 at 106-128 (User Guide p.309). The default of 25 is "
-                + "the figure the guide gives for this finisher (p.267); 30 is the mechanical "
-                + "ceiling.",
+                + "to 20 at 91-105 and 15 at 106-128 (User Guide p.309). The default is the "
+                + "full 30, so a document stays one booklet whenever it can; on heavier stock "
+                + "it must be lowered by hand, since IPP does not report the loaded weight.",
             "ipp-attribute-fidelity is advertised in job-creation-attributes-supported but "
                 + "is rejected as unsupported; do not send it.",
             "Accept-Encoding must be identity — the default gzip offer draws HTTP 406.",
