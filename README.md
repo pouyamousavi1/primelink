@@ -73,20 +73,20 @@ arrow. Every section says what will happen before anything moves.
 
 ## The command line
 
-`bookletctl` is the same engine without the window, and doubles as the project's
+`primelinkctl` is the same engine without the window, and doubles as the project's
 test harness.
 
-    swift run bookletctl status              # state, trays, supplies
-    swift run bookletctl trays               # which trays can fold, and why
-    swift run bookletctl inspect file.pdf    # what a PDF really contains
-    swift run bookletctl print file.pdf --dry-run
-    swift run bookletctl print file.pdf --copies 3
-    swift run bookletctl validate            # attribute probes, consumes no paper
-    swift run bookletctl calibrate --pages 8 --submit   # the test print
-    swift run bookletctl scan-caps           # what the scanner can do
-    swift run bookletctl scan --duplex --dpi 300
-    swift run bookletctl jobs                # what is in the queue
-    swift run bookletctl nup file.pdf --per-sheet 4
+    swift run primelinkctl status              # state, trays, supplies
+    swift run primelinkctl trays               # which trays can fold, and why
+    swift run primelinkctl inspect file.pdf    # what a PDF really contains
+    swift run primelinkctl print file.pdf --dry-run
+    swift run primelinkctl print file.pdf --copies 3
+    swift run primelinkctl validate            # attribute probes, consumes no paper
+    swift run primelinkctl calibrate --pages 8 --submit   # the test print
+    swift run primelinkctl scan-caps           # what the scanner can do
+    swift run primelinkctl scan --duplex --dpi 300
+    swift run primelinkctl jobs                # what is in the queue
+    swift run primelinkctl nup file.pdf --per-sheet 4
 
 ## Two details worth knowing
 
@@ -142,18 +142,27 @@ are hard to get right are the parts that are cheap to test.
       IPPClient/          HTTP transport and IPP operations
       ESCL/               scanning: capabilities, settings, job flow
       Capabilities/       printer attributes -> trays, supplies, limits
-      Imposition/         page order and geometry. Pure maths, no PDFKit
+      Imposition/         page order, per-page fitting, N-up. Pure maths, no PDFKit
       PDFInspect/         what a source PDF actually contains
       PDFWriter/          applies an imposition to a PDF
       DeviceCalibration/  the facts only a test print can establish
+      JobBuilder/         request + capabilities -> a job, or the reasons why not
       DriverBackend/      the CUPS/Xerox route, for what IPP cannot carry
+      PrinterSession/     job records and state
       Presets/            saved setups
-      JobBuilder/         request + capabilities + calibration -> a job, or reasons why not
-      PrinterSession/     sequencing and job polling
-      BookletApp/         the window
-      bookletctl/         the CLI and test harness
+      PrimeLinkApp/       the window
+        Models/           observable state
+        Views/            shared pieces
+          Sections/       one file per sidebar section
+      primelinkctl/       the CLI and test harness
+    Tests/
+      TestSupport/        the recorded fixtures, shared by every suite
+      …Tests/             one suite per module
+    Fixtures/             recordings from the real machine
+    Resources/            Info.plist, icon source
+    Packaging/            disk-image readme
 
-`swift test` runs 96 tests with no printer and no network: the codec is proved
+`swift test` runs 171 tests with no printer and no network: the codec is proved
 byte-for-byte against a recorded response from the real machine, the imposition
 maths is checked by property tests over every page count from 4 to 400, and the
 scanner parser runs against the device's real capabilities document.

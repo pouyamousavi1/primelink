@@ -1,18 +1,8 @@
 import Testing
+import TestSupport
 import Foundation
 import Units
 @testable import ESCL
-
-private enum Fixture {
-    static func data(_ name: String) throws -> Data {
-        try Data(contentsOf: URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Fixtures")
-            .appendingPathComponent(name))
-    }
-}
 
 @Suite("Scanner capabilities, parsed from the live device's response")
 struct ScannerCapabilitiesTests {

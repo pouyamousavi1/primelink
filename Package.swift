@@ -5,7 +5,7 @@ let package = Package(
     name: "Booklet",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "bookletctl", targets: ["bookletctl"]),
+        .executable(name: "primelinkctl", targets: ["primelinkctl"]),
         .executable(name: "PrimeLinkApp", targets: ["PrimeLinkApp"]),
     ],
     targets: [
@@ -33,7 +33,7 @@ let package = Package(
         .target(name: "Presets", dependencies: ["JobBuilder", "Imposition", "ESCL", "Units"]),
 
         // ---- Front ends ----
-        .executableTarget(name: "bookletctl", dependencies: [
+        .executableTarget(name: "primelinkctl", dependencies: [
             "IPPCore", "IPPClient", "ESCL", "Capabilities", "Imposition", "PDFInspect",
             "PDFWriter", "JobBuilder", "PrinterSession", "DeviceCalibration",
             "Presets", "DriverBackend", "Units",
@@ -44,16 +44,22 @@ let package = Package(
             "Presets", "DriverBackend", "Units",
         ]),
 
+        // ---- Test support ----
+        // A plain target rather than a test target, so every test bundle can
+        // share one copy of the fixture helpers.
+        .target(name: "TestSupport", dependencies: ["IPPCore", "Capabilities"],
+                path: "Tests/TestSupport"),
+
         // ---- Tests ----
-        .testTarget(name: "UnitsTests", dependencies: ["Units", "DeviceCalibration", "Imposition"]),
-        .testTarget(name: "IPPCoreTests", dependencies: ["IPPCore"]),
-        .testTarget(name: "ImpositionTests", dependencies: ["Imposition", "Units"]),
-        .testTarget(name: "CapabilitiesTests", dependencies: ["Capabilities", "IPPCore", "Units"]),
-        .testTarget(name: "JobBuilderTests", dependencies: ["JobBuilder"]),
-        .testTarget(name: "PDFInspectTests", dependencies: ["PDFInspect", "Units"]),
-        .testTarget(name: "ESCLTests", dependencies: ["ESCL", "Units"]),
-        .testTarget(name: "PDFWriterTests", dependencies: ["PDFWriter", "Imposition", "Units"]),
-        .testTarget(name: "DriverBackendTests", dependencies: ["DriverBackend", "JobBuilder", "Units"]),
-        .testTarget(name: "PresetsTests", dependencies: ["Presets", "JobBuilder", "Imposition", "ESCL", "Units"]),
+        .testTarget(name: "UnitsTests", dependencies: ["TestSupport", "Units", "DeviceCalibration", "Imposition"]),
+        .testTarget(name: "IPPCoreTests", dependencies: ["TestSupport", "IPPCore"]),
+        .testTarget(name: "ImpositionTests", dependencies: ["TestSupport", "Imposition", "Units"]),
+        .testTarget(name: "CapabilitiesTests", dependencies: ["TestSupport", "Capabilities", "IPPCore", "Units"]),
+        .testTarget(name: "JobBuilderTests", dependencies: ["TestSupport", "JobBuilder"]),
+        .testTarget(name: "PDFInspectTests", dependencies: ["TestSupport", "PDFInspect", "Units"]),
+        .testTarget(name: "ESCLTests", dependencies: ["TestSupport", "ESCL", "Units"]),
+        .testTarget(name: "PDFWriterTests", dependencies: ["TestSupport", "PDFWriter", "Imposition", "Units"]),
+        .testTarget(name: "DriverBackendTests", dependencies: ["TestSupport", "DriverBackend", "JobBuilder", "Units"]),
+        .testTarget(name: "PresetsTests", dependencies: ["TestSupport", "Presets", "JobBuilder", "Imposition", "ESCL", "Units"]),
     ]
 )

@@ -54,12 +54,12 @@ check:
 	swift test $(TEST_FLAGS) --filter "$(FILTER)"
 
 ctl:
-	swift build --product bookletctl
-	@echo "-> .build/$(CONFIG)/bookletctl"
+	swift build --product primelinkctl
+	@echo "-> .build/$(CONFIG)/primelinkctl"
 
 # Re-record the printer capability fixture. Read-only against the device.
 fixture:
-	swift run bookletctl get-attrs --host $(PRINTER) --raw-out Fixtures/get-printer-attributes.response.bin
+	swift run primelinkctl get-attrs --host $(PRINTER) --raw-out Fixtures/get-printer-attributes.response.bin
 
 # Assemble the .app by hand: no xcodebuild, no actool, no .xcassets.
 app: universal
@@ -98,7 +98,7 @@ dmg: app
 	mkdir -p "$(STAGING)"
 	cp -R "$(APP)" "$(STAGING)/"
 	ln -s /Applications "$(STAGING)/Applications"
-	cp Resources/dmg-readme.txt "$(STAGING)/Read me first.txt"
+	cp Packaging/dmg-readme.txt "$(STAGING)/Read me first.txt"
 	hdiutil create -volname "PrimeLink" -srcfolder "$(STAGING)" \
 	  -ov -format UDZO -fs HFS+ "$(DMG)"
 	$(RM) -r "$(STAGING)"
