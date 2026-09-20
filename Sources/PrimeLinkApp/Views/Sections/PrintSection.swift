@@ -110,11 +110,11 @@ private struct BookletSettings: View {
                 GridRow {
                     SettingLabel("Sheets per booklet")
                     HStack(spacing: 8) {
-                        Stepper(value: $model.maxSheets, in: 1 ... 30) {
+                        Stepper(value: $model.maxSheets, in: 1 ... model.hardwareSheetLimit) {
                             Text("\(model.maxSheets)").monospacedDigit()
                         }
                         .frame(width: 110)
-                        Text("the stitcher's limit")
+                        Text("up to \(model.hardwareSheetLimit) on ordinary paper")
                             .font(.system(size: 10)).foregroundStyle(.tertiary)
                     }
                 }

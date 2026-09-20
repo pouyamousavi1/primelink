@@ -16,7 +16,8 @@ struct CalibrationTests {
         #expect(c.emissionOrder == .outermostFirst, "8pp read 1-8 in order")
         #expect(c.bookletFinishings == [13])
         #expect(c.minimumSheetsForStaple == 2, "a one-sheet booklet folds but does not staple")
-        #expect(c.maxSheetsPerSignature == 15)
+        #expect(c.maxSheetsPerSignature == 25, "the guide's figure for this finisher")
+        #expect(c.hardwareSheetLimit == 30, "the mechanical ceiling at 60-90 g/m2")
     }
 
     @Test("calibration survives a round trip through JSON")
@@ -36,7 +37,7 @@ struct CalibrationTests {
         var c = DeviceCalibration.primeLinkC9065
         c.backSideRotate180 = true
         c.rotation = .clockwise
-        c.maxSheetsPerSignature = 10
+        c.hardwareSheetLimit = 10
 
         let applied = c.apply(to: BookletOptions())
         #expect(applied.backSideRotate180 == true)
@@ -51,6 +52,25 @@ struct CalibrationTests {
         let applied = DeviceCalibration.primeLinkC9065.apply(to: options)
         #expect(applied.maxSheetsPerSignature == 6,
                 "calibration should cap the limit, never raise a stricter user choice")
+    }
+
+    @Test("a larger choice is honoured up to the stitcher's ceiling, not the default")
+    func choiceIsNotReducedToThePreference() {
+        // The bug this replaces: the control offered up to 30 while calibration
+        // quietly reduced anything above 15 to 15, so raising it did nothing.
+        var options = BookletOptions()
+        options.maxSheetsPerSignature = 28
+        let applied = DeviceCalibration.primeLinkC9065.apply(to: options)
+        #expect(applied.maxSheetsPerSignature == 28,
+                "28 is within what the stitcher takes, so it must be honoured")
+    }
+
+    @Test("a choice beyond the stitcher's ceiling is capped, because it would jam")
+    func hardwareCeilingIsEnforced() {
+        var options = BookletOptions()
+        options.maxSheetsPerSignature = 60
+        let applied = DeviceCalibration.primeLinkC9065.apply(to: options)
+        #expect(applied.maxSheetsPerSignature == 30)
     }
 
     @Test("an unsaved store falls back to the measured defaults")

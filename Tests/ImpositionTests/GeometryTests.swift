@@ -214,7 +214,12 @@ struct PassthroughTests {
 
     @Test("passthrough reports signatures but emits no imposed sides")
     func passthroughShape() {
-        let plan = Imposer.passthroughPlan(pageCount: 68, sourcePageBox: a4)
+        // State the limit rather than relying on the default, so this keeps
+        // testing the balanced split and not whatever the default happens to be.
+        var options = BookletOptions()
+        options.maxSheetsPerSignature = 15
+        let plan = Imposer.passthroughPlan(
+            pageCount: 68, sourcePageBox: a4, options: options)
         #expect(plan.mode == .passthrough)
         #expect(plan.sides.isEmpty, "passthrough must not impose anything itself")
         #expect(plan.signatures.map(\.sheetCount) == [9, 8])

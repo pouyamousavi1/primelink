@@ -36,9 +36,13 @@ public struct BookletOptions: Hashable, Sendable {
     /// wrong-signed creep is worse than none.
     public var creepAutoThreshold: Int
 
-    /// Saddle-stitch limit per booklet. 15 is the largest stack the vendor's own
-    /// fold calibration directly supports (SAG p.221 interpolates between
-    /// 2-sheet and 15-sheet stacks), comfortably inside the published 25 and 30.
+    /// Sheets per booklet before it is split into several.
+    ///
+    /// 25 is the figure the User Guide gives for this finisher (p.267). The
+    /// mechanical ceiling is 30 at 60–90 g/m² uncoated, dropping to 20 at
+    /// 91–105 and 15 at 106–128 (p.309), so heavy stock wants a lower value.
+    /// `DeviceCalibration` enforces the ceiling; this is only the starting
+    /// point.
     public var maxSheetsPerSignature: Int
 
     /// Non-nil shrinks all content so nothing falls in the printer's
@@ -60,7 +64,7 @@ public struct BookletOptions: Hashable, Sendable {
         creepCaliper: Millimetres = Millimetres(0.1),
         creepEnabled: Bool? = nil,
         creepAutoThreshold: Int = 8,
-        maxSheetsPerSignature: Int = 15,
+        maxSheetsPerSignature: Int = 25,
         safeAreaMargin: Points? = nil,
         rotation: SheetRotation = .counterClockwise,
         backSideRotate180: Bool = false,

@@ -42,8 +42,16 @@ public struct DeviceCalibration: Codable, Hashable, Sendable {
     /// folded but not stapled, which looks like a failure until you know.
     public var minimumSheetsForStaple: Int?
 
-    /// Saddle-stitch limit per booklet.
+    /// Preferred sheets per booklet — the default the interface starts at.
     public var maxSheetsPerSignature: Int
+
+    /// The most sheets the stitcher will physically take. Exceeding it risks a
+    /// staple fault or a jam, which is the most expensive failure available
+    /// here, so this is a hard ceiling rather than a preference.
+    ///
+    /// 30 sheets at 60–90 g/m² uncoated (User Guide p.309). Heavier stock is
+    /// lower — 20 at 91–105, 15 at 106–128 — so this assumes ordinary paper.
+    public var hardwareSheetLimit: Int
 
     /// Observations worth keeping that do not fit a field.
     public var notes: [String]
@@ -60,7 +68,8 @@ public struct DeviceCalibration: Codable, Hashable, Sendable {
         emissionOrder: EmissionOrder = .outermostFirst,
         bookletFinishings: [Int] = [13],
         minimumSheetsForStaple: Int? = nil,
-        maxSheetsPerSignature: Int = 15,
+        maxSheetsPerSignature: Int = 25,
+        hardwareSheetLimit: Int = 30,
         notes: [String] = []
     ) {
         self.schemaVersion = schemaVersion
@@ -75,6 +84,7 @@ public struct DeviceCalibration: Codable, Hashable, Sendable {
         self.bookletFinishings = bookletFinishings
         self.minimumSheetsForStaple = minimumSheetsForStaple
         self.maxSheetsPerSignature = maxSheetsPerSignature
+        self.hardwareSheetLimit = hardwareSheetLimit
         self.notes = notes
     }
 
@@ -84,7 +94,10 @@ public struct DeviceCalibration: Codable, Hashable, Sendable {
         o.rotation = rotation
         o.backSideRotate180 = backSideRotate180
         o.emissionOrder = emissionOrder
-        o.maxSheetsPerSignature = min(o.maxSheetsPerSignature, maxSheetsPerSignature)
+        // Clamp to what the stitcher can physically take, never to the
+        // preference — reducing someone's explicit choice to a default, with
+        // nothing said, is how a control comes to look broken.
+        o.maxSheetsPerSignature = min(o.maxSheetsPerSignature, hardwareSheetLimit)
         return o
     }
 }
@@ -112,7 +125,8 @@ extension DeviceCalibration {
         emissionOrder: .outermostFirst,
         bookletFinishings: [13],
         minimumSheetsForStaple: 2,
-        maxSheetsPerSignature: 15,
+        maxSheetsPerSignature: 25,
+        hardwareSheetLimit: 30,
         notes: [
             "Verified on paper: device does not re-impose; two full A4 pages per A3 side.",
             "Verified on paper: 4pp read 1,2,3,4 and 8pp read 1-8, every page upright and "
@@ -120,6 +134,10 @@ extension DeviceCalibration {
             "finishings=13 both folds and saddle-staples. A one-sheet booklet comes out "
                 + "creased but unstapled: that is the stitcher's two-sheet minimum, not a "
                 + "missing attribute. Warn rather than appear broken.",
+            "Saddle-stitch capacity: 30 sheets at 60-90 g/m2 uncoated, 25 coated, falling "
+                + "to 20 at 91-105 and 15 at 106-128 (User Guide p.309). The default of 25 is "
+                + "the figure the guide gives for this finisher (p.267); 30 is the mechanical "
+                + "ceiling.",
             "ipp-attribute-fidelity is advertised in job-creation-attributes-supported but "
                 + "is rejected as unsupported; do not send it.",
             "Accept-Encoding must be identity — the default gzip offer draws HTTP 406.",

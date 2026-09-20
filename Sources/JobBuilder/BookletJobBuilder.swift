@@ -254,6 +254,22 @@ public enum BookletJobBuilder {
 
     // MARK: - Advisories
 
+    /// Why this could not be one booklet. Whether the limit is the machine's or
+    /// a setting matters, because they call for different responses — one is a
+    /// fact to accept, the other a number to change.
+    static func splitReason(
+        plan: ImpositionPlan, request: BookletRequest, calibration: DeviceCalibration
+    ) -> String {
+        let total = plan.signatures.reduce(0) { $0 + $1.sheetCount }
+        if total > calibration.hardwareSheetLimit {
+            return "\(total) sheets is more than the stitcher can staple at once "
+                + "(\(calibration.hardwareSheetLimit) on ordinary paper), so this cannot be "
+                + "a single booklet."
+        }
+        return "\(total) sheets is over the \(request.options.maxSheetsPerSignature)-sheet "
+            + "limit currently set — raising it to \(total) would make this one booklet."
+    }
+
     static func advisories(
         request: BookletRequest,
         plan: ImpositionPlan,
@@ -311,8 +327,8 @@ public enum BookletJobBuilder {
             let sizes = plan.signatures.map { "\($0.sheetCount)" }.joined(separator: " + ")
             findings.append(Finding(
                 .info, .bookletSplitIntoSignatures,
-                "Too long for one booklet, so it will print as \(plan.signatures.count) "
-                    + "separate booklets of \(sizes) sheets."
+                "\(splitReason(plan: plan, request: request, calibration: calibration)) "
+                    + "It will print as \(plan.signatures.count) booklets of \(sizes) sheets."
             ))
         }
 

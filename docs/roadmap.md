@@ -11,22 +11,16 @@ the app.
    unchanged. The plan supports passthrough and is tested; the send path does
    not branch on it.
 
-2. **`maxSheets` silently clamps.** The control offers 1–30 while
-   `DeviceCalibration.apply` caps at 15. Values 16–30 are quietly reduced and
-   nothing says so. Either raise the cap using the weight table in
-   [device-facts.md](device-facts.md#capacities-and-constraints-from-the-manuals),
-   or tell the user their choice was changed.
-
-3. **Three `Finding.Code` cases are never produced** — `mixedPageSizes`,
+2. **Three `Finding.Code` cases are never produced** — `mixedPageSizes`,
    `landscapeSource`, `inkInUnprintableMargin`. `PDFInspect` covers the first two
    as a separate, non-blocking `DocumentIssue` type that never crosses into
    `JobBuilder`. Wire them or remove them.
 
-4. **`media-*-margin-supported` is never parsed**, so `BookletOptions.deviceMargin`
+3. **`media-*-margin-supported` is never parsed**, so `BookletOptions.deviceMargin`
    is a hardcoded 4.1 mm that the device could have told us. The tests already
    prove the value is in the response.
 
-5. **Landscape source pages are not refused**, though the README once implied
+4. **Landscape source pages are not refused**, though the README once implied
    they were. Two landscape A4s side by side are 1684 × 595 pt, not A3, and the
    correct target would need a fold the booklet maker cannot make. It should be
    an explicit, explained choice — rotate or refuse — never a silent guess.

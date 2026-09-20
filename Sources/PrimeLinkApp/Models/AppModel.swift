@@ -230,7 +230,7 @@ final class AppModel {
     }
     private(set) var phase: Phase = .idle
 
-    private var calibration: DeviceCalibration
+    private(set) var calibration: DeviceCalibration
     private var client: IPPClient
 
     init() {
@@ -485,6 +485,10 @@ final class AppModel {
 
     /// Finished sizes this printer can actually make a booklet from — the sheet
     /// must be a size it supports.
+    /// The most sheets the stitcher will take, so the control cannot offer a
+    /// value that would then be quietly reduced.
+    var hardwareSheetLimit: Int { calibration.hardwareSheetLimit }
+
     var availableFinishedSizes: [PaperSize] {
         guard let capabilities else { return PaperSize.bookletFinishedSizes }
         return PaperSize.bookletFinishedSizes.filter { size in

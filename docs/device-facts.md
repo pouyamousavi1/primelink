@@ -129,10 +129,23 @@ Saddle stitch by paper weight (UG p.309), in sheets:
 | 221–256 | 4 | — |
 | 257–350 | 3 | — |
 
-The app defaults to **15 sheets**, not 30: SAG p.221 anchors the vendor's own
-fold calibration at 2-sheet and 15-sheet stacks and interpolates between them,
-and an over-limit stitch risks a stitcher jam, which is the most expensive
-failure available. An extra signature costs one staple.
+The app treats these as two separate numbers, which matters:
+
+- **25 sheets** is the default — the figure the User Guide gives for this
+  finisher (p.267).
+- **30 sheets** is the hard ceiling, enforced regardless of what is asked for,
+  because an over-limit stitch risks a stitcher jam.
+
+They were conflated at first, with a single value of 15 taken from SAG p.221
+(where the vendor's fold calibration is anchored at 2-sheet and 15-sheet stacks).
+That was too cautious, and worse, the control offered up to 30 while the limit
+silently reduced anything above 15 — so raising it appeared to do nothing. A
+preference and a physical ceiling are different things and are now modelled
+separately.
+
+Note what this means in practice: a 127-page document is 32 sheets, which is
+over the ceiling, so it **cannot** be one booklet on this machine however the
+setting is adjusted. It becomes two of 16.
 
 Other limits the app encodes:
 

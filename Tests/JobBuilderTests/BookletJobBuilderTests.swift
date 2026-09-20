@@ -15,15 +15,19 @@ private func request(
     size: PaperSize = .a4,
     copies: Int = 1,
     colour: ColourChoice = .monochrome,
-    tray: String? = nil
+    tray: String? = nil,
+    maxSheets: Int? = nil
 ) -> BookletRequest {
-    BookletRequest(
+    var options = BookletOptions()
+    if let maxSheets { options.maxSheetsPerSignature = maxSheets }
+    return BookletRequest(
         documentName: "Handbook.pdf",
         pageCount: pages,
         sourcePageBox: size.portraitPoints,
         copies: copies,
         colour: colour,
-        trayOverride: tray
+        trayOverride: tray,
+        options: options
     )
 }
 
@@ -175,9 +179,12 @@ struct BookletJobBuilderTests {
     @Test("a long document becomes several booklets, one IPP job each")
     func longDocumentSplits() throws {
         let caps = try Fixture.liveCapabilities()
-        // 200 pages = 50 sheets, over the 15-sheet stitch limit.
+        // 200 pages = 50 sheets, over a 15-sheet limit. The limit is stated
+        // here rather than inherited, so the test measures the splitting and
+        // not the current default.
         let job = try #require(try? BookletJobBuilder.build(
-            request(pages: 200), capabilities: caps, calibration: calibration).get())
+            request(pages: 200, maxSheets: 15),
+            capabilities: caps, calibration: calibration).get())
 
         #expect(job.bookletCount == 4)
         #expect(job.jobs.count == 4, "one IPP job per signature — 13 stitches per job")

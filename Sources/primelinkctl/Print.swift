@@ -57,6 +57,9 @@ func cmdPrint(client: IPPClient, args: Args) async throws {
 
     // 3. Build.
     var options = BookletOptions()
+    // Start from what the calibration prefers, as the app does, so the two
+    // agree on how many booklets a document becomes.
+    options.maxSheetsPerSignature = calibration.maxSheetsPerSignature
     if let limit = args.int("max-sheets") { options.maxSheetsPerSignature = limit }
     if args.has("creep") { options.creepEnabled = true }
     if args.has("safe-area") { options.safeAreaMargin = BookletOptions.deviceMargin }
