@@ -24,6 +24,7 @@ func cmdDriver(host: String, args: Args) throws {
         Term.out("folding       \(queue.supportsFolding ? "yes" : "no")")
         Term.out("tri-fold      \(queue.supportsTriFold ? "yes" : "no")")
         Term.out("square fold   \(queue.supportsSquareFold ? "yes" : "no — trimmer not declared installed")")
+        Term.out("coil punch    \(queue.supportsCoilPunch ? "yes" : "no — GBC punch not declared installed")")
         Term.out("secure print  \(queue.supportsSecurePrint ? "yes" : "no")")
         Term.out("accounting    \(queue.supportsAccounting ? "yes" : "no")")
 

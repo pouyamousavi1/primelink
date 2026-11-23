@@ -128,6 +128,7 @@ public struct PlainJobRequest: Hashable, Sendable {
     public var mediaOverride: MediaOverride?
     /// auto / graphics / text / text-and-graphics
     public var contentOptimise: String?
+    public var paperOverride: PaperSize?
 
     public init(
         documentName: String,
@@ -145,7 +146,8 @@ public struct PlainJobRequest: Hashable, Sendable {
         pageRange: ClosedRange<Int>? = nil,
         pagesPerSheet: Int = 1,
         mediaOverride: MediaOverride? = nil,
-        contentOptimise: String? = nil
+        contentOptimise: String? = nil,
+        paperOverride: PaperSize? = nil
     ) {
         self.documentName = documentName
         self.pageCount = pageCount
@@ -163,6 +165,7 @@ public struct PlainJobRequest: Hashable, Sendable {
         self.pagesPerSheet = pagesPerSheet
         self.mediaOverride = mediaOverride
         self.contentOptimise = contentOptimise
+        self.paperOverride = paperOverride
     }
 }
 
@@ -187,7 +190,30 @@ public enum PlainJobBuilder {
                 .blocking, .unrecognisedPageSize, "The document has no pages to print.")]))
         }
 
-        let paper = PaperSize.classify(request.sourcePageBox)
+        let paper = request.paperOverride ?? PaperSize.classify(request.sourcePageBox)
+        if let override = request.paperOverride {
+            guard override.fitsBypass else {
+                return .failure(BookletRefusal([Finding(
+                    .blocking, .bypassSizeOutOfRange,
+                    "Bypass paper must be 100–330.2 mm wide and 148–660.4 mm long.")]))
+            }
+            if let tray = request.tray, tray != "manual" {
+                findings.append(Finding(.info, .bypassTrayRequired,
+                    "\(override.name) uses the bypass tray instead of \(tray)."))
+            }
+            if override.isEnvelope {
+                findings.append(Finding(.info, .envelopeLoading,
+                    "Load envelopes in the bypass tray, flap open at the trail edge; 75–90 g/m²."))
+            }
+            if override.isExtraLong {
+                let finding = Finding(
+                    request.staple != .none || request.punch != .none ? .blocking : .warning,
+                    .extraLongSheet,
+                    "Extra-long sheets: at most 5 at a time in the bypass, 220 g/m² or lighter, and they cannot be stapled, punched or folded.")
+                if finding.isBlocking { return .failure(BookletRefusal([finding])) }
+                findings.append(finding)
+            }
+        }
         if paper == nil {
             findings.append(Finding(
                 .warning, .unrecognisedPageSize,
@@ -199,7 +225,15 @@ public enum PlainJobBuilder {
         // tray — never both, because sending `media` alongside `media-col` is a
         // conflict whose precedence is implementation-defined.
         var attributes: [IPPAttribute] = []
-        if let trayName = request.tray {
+        if let override = request.paperOverride {
+            attributes.append(IPPAttribute(name: "media-col", value: .collection([
+                IPPAttribute(name: "media-size", value: .collection([
+                    IPPAttribute(name: "x-dimension", value: .integer(override.ippSize.xDimension.value)),
+                    IPPAttribute(name: "y-dimension", value: .integer(override.ippSize.yDimension.value)),
+                ])),
+                IPPAttribute(name: "media-source", value: .keyword("manual")),
+            ])))
+        } else if let trayName = request.tray {
             guard let tray = capabilities.trays.first(where: { $0.source == trayName }) else {
                 return .failure(BookletRefusal([Finding(
                     .blocking, .noShortEdgeTray, "There is no tray called \(trayName).")]))

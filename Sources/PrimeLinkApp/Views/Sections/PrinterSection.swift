@@ -1,30 +1,65 @@
 import SwiftUI
+import AppKit
 import Capabilities
+import DriverBackend
 
 struct PrinterSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         ScrollView {
-            if let capabilities = model.capabilities {
-                VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 18) {
+                if let queue = model.driverQueue {
+                    DriverQueueCard(queue: queue)
+                }
+                if let capabilities = model.capabilities {
                     OverviewCard(capabilities: capabilities)
                     TraysCard(trays: capabilities.trays)
                     SuppliesCard(markers: capabilities.markers)
                     if !capabilities.alerts.isEmpty {
                         AlertsCard(alerts: capabilities.alerts)
                     }
+                } else {
+                    ContentUnavailableView(
+                        "Not connected",
+                        systemImage: "printer.dotmatrix",
+                        description: Text(model.connectionError ?? "Could not reach \(model.host)."))
+                    .padding(40)
                 }
-                .padding(20)
-            } else {
-                ContentUnavailableView(
-                    "Not connected",
-                    systemImage: "printer.dotmatrix",
-                    description: Text(model.connectionError ?? "Could not reach \(model.host)."))
-                .padding(40)
             }
+            .padding(20)
         }
         .task { if model.capabilities == nil { await model.refresh() } }
+    }
+}
+
+private struct DriverQueueCard: View {
+    @Environment(AppModel.self) private var model
+    let queue: DriverQueue
+
+    var body: some View {
+        Card("Mac print queue") {
+            Text(queue.name).font(.system(size: 12, weight: .medium))
+            let mismatches = FittedHardware.mismatches(on: queue)
+            if mismatches.isEmpty {
+                Label("Queue matches the fitted hardware", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 12)).foregroundStyle(.green)
+            } else {
+                ForEach(mismatches, id: \.option) { mismatch in
+                    Text("\(mismatch.option): \(mismatch.have ?? "not set") → \(mismatch.want)")
+                        .font(.system(size: 11))
+                }
+                Button("Match print queue to hardware") {
+                    Task { await model.matchQueueToHardware() }
+                }
+                .disabled(model.isMatchingHardware)
+                Text("macOS will ask for administrator approval to update the queue.")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+            if let error = model.hardwareMatchError {
+                Text(error).font(.system(size: 11)).foregroundStyle(.orange)
+            }
+        }
     }
 }
 
@@ -103,6 +138,8 @@ private struct SuppliesCard: View {
             ForEach(markers, id: \.name) { marker in
                 SupplyRow(marker: marker)
             }
+            Text("Xerox part numbers. Fuji Xerox regions may use different codes. Check the cartridge label.")
+                .font(.system(size: 10)).foregroundStyle(.secondary)
         }
     }
 }
@@ -116,7 +153,24 @@ private struct SupplyRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(shortName).font(.system(size: 11)).frame(width: 190, alignment: .leading)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(shortName).font(.system(size: 11))
+                if let part = SupplyCatalogue.part(for: marker.name) {
+                    HStack(spacing: 4) {
+                        Text("\(part.partNumber) · ~\(part.yieldPages.formatted()) pages")
+                            .font(.system(size: 10)).foregroundStyle(.secondary)
+                        Button {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(part.partNumber, forType: .string)
+                        } label: {
+                            Image(systemName: "doc.on.doc").font(.system(size: 9))
+                        }
+                        .buttonStyle(.borderless).help("Copy part number")
+                        .accessibilityLabel("Copy part number \(part.partNumber)")
+                    }
+                }
+            }
+            .frame(width: 230, alignment: .leading)
             ProgressView(value: Double(max(0, marker.level)), total: 100)
                 .progressViewStyle(.linear)
                 .tint(tint)

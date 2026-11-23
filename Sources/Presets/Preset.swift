@@ -124,9 +124,17 @@ public struct ScanPreset: Codable, Hashable, Sendable {
     public var paperName: String?
     public var asJPEG: Bool
     public var removeBlankPages: Bool
+    public var intent: ScanIntent?
+    public var brightness: Int?
+    public var contrast: Int?
+    public var sharpen: Int?
+    public var fileSize: ScanFileSize?
+    public var makeSearchable: Bool?
 
     public init(source: ScanSource, colour: ScanColourMode, resolution: Int,
-                duplex: Bool, paperName: String?, asJPEG: Bool, removeBlankPages: Bool) {
+                duplex: Bool, paperName: String?, asJPEG: Bool, removeBlankPages: Bool,
+                intent: ScanIntent? = nil, brightness: Int? = nil, contrast: Int? = nil,
+                sharpen: Int? = nil, fileSize: ScanFileSize? = nil, makeSearchable: Bool? = nil) {
         self.source = source
         self.colour = colour
         self.resolution = resolution
@@ -134,6 +142,12 @@ public struct ScanPreset: Codable, Hashable, Sendable {
         self.paperName = paperName
         self.asJPEG = asJPEG
         self.removeBlankPages = removeBlankPages
+        self.intent = intent
+        self.brightness = brightness
+        self.contrast = contrast
+        self.sharpen = sharpen
+        self.fileSize = fileSize
+        self.makeSearchable = makeSearchable
     }
 
     var summary: String {

@@ -27,26 +27,29 @@ the app.
 
 ## Open questions
 
-**Is a SquareFold Trimmer fitted?** Evidence now points to yes, but it is not
-settled. See
-[device-facts.md](device-facts.md#unresolved). The definitive source is the
-printer's Configuration Report. Until then the controls stay gated on positive
-detection.
-
-**Which `XRFinisher` value is correct?** `PRBookletMakerFinisher` is inferred
-from SNMP reporting a booklet maker, a puncher and a folder module. Low-risk to
-have wrong: no `XRFinisher` value constrains `XRFoldOption` on the C9065 PPD —
-it only gates hole punch, tri-fold and the trimmer. The same Configuration
-Report would answer it.
+**SquareFold Trimmer and full configuration confirmed.** The owner confirmed
+the full brochure configuration, including the Production Ready Booklet Maker
+Finisher and SquareFold Trimmer. The Mac queue is set via the in-app
+“Match print queue to hardware” button, behind the macOS administrator prompt.
+See [device-facts.md](device-facts.md#unresolved).
 
 ## Not reachable, and not pretended at
 
-- **Copying** is a walk-up function. No printer exposes it remotely.
+- **Copy-only features** need the walk-up panel; this app cannot start a copy job.
 - **Fax** has no IPP path; Xerox does it through the driver's LanFax module.
 - **Releasing a held or secure job** is panel-only by design. The app can send
   such a job; it cannot release it, and says so.
 - **Device administration** — address book, network, security — lives in
   CentreWare behind a login. It is embedded as a tab rather than reimplemented.
+- **Fiery server features** require a Fiery server; this device runs the integrated server.
+- **Device-side scan destinations** — email, SMB, FTP, USB, mailbox and Job Flow —
+  are not exposed through eSCL.
+- **Feeding the post-process Inserter** is not a PPD InputSlot.
+- **Crease positions and trim width** have no exposed Mac control.
+- **Decurler settings** stay at the device.
+- **AMR/ASR and security settings** live in the CentreWare tab.
+- **TIFF/XPS scan output** is unavailable; eSCL offers PDF and JPEG only.
+- **Monarch envelopes** are 98 mm wide, below the device's 100 mm custom minimum.
 
 ## Ideas
 

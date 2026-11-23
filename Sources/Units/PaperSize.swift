@@ -42,6 +42,46 @@ extension PaperSize {
     public static let legal  = PaperSize(name: "Legal",  ippKeyword: "na_legal_8.5x14in",  ippSize: .init(x: 21590, y: 35560))
     public static let ledger = PaperSize(name: "Ledger", ippKeyword: "na_ledger_11x17in",  ippSize: .init(x: 27940, y: 43180))
 
+    public static let c4 = PaperSize(name: "C4 envelope", ippKeyword: "iso_c4_229x324mm",
+                                     ippSize: .init(x: 22900, y: 32400))
+    public static let c5 = PaperSize(name: "C5 envelope", ippKeyword: "iso_c5_162x229mm",
+                                     ippSize: .init(x: 16200, y: 22900))
+    public static let number10 = PaperSize(name: "#10 envelope", ippKeyword: "custom_104.8x241.3mm",
+                                           ippSize: .init(x: 10480, y: 24130))
+
+    /// These limits come from the device's advertised custom media sizes.
+    public static let bypassRange = (
+        min: IPPMediaSize(x: 10000, y: 14800),
+        max: IPPMediaSize(x: 33020, y: 66040))
+
+    public var isEnvelope: Bool { [Self.c4, .c5, .number10].contains(self) }
+
+    public var fitsBypass: Bool {
+        let range = Self.bypassRange
+        return (range.min.xDimension.value ... range.max.xDimension.value).contains(ippSize.xDimension.value)
+            && (range.min.yDimension.value ... range.max.yDimension.value).contains(ippSize.yDimension.value)
+    }
+
+    public var isExtraLong: Bool { ippSize.yDimension.value > 48800 }
+
+    public static func custom(widthMM: Double, heightMM: Double) -> PaperSize {
+        // Quantise once so the label, keyword and IPP dimensions agree.
+        func hundredths(_ value: Double) -> Int {
+            guard value.isFinite, abs(value) < Double(Int32.max) / 100 else { return 0 }
+            return Int((value * 100).rounded())
+        }
+        func label(_ value: Int) -> String {
+            var text = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), Double(value) / 100)
+            while text.last == "0" { text.removeLast() }
+            if text.last == "." { text.removeLast() }
+            return text
+        }
+        let x = hundredths(widthMM), y = hundredths(heightMM)
+        let w = label(x), h = label(y)
+        return PaperSize(name: "Custom \(w) × \(h) mm", ippKeyword: "custom_\(w)x\(h)mm",
+                         ippSize: .init(x: x, y: y))
+    }
+
     /// Sizes the classifier will recognise, ordered so the common ones win ties.
     public static let known: [PaperSize] = [
         .a4, .a3, .a5, .letter, .ledger, .legal, .b5, .b4, .sra3, .a6,

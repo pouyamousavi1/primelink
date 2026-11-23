@@ -29,7 +29,8 @@ struct PrintSection: View {
 
                         if let refusal = model.refusal {
                             RefusalCard(refusal: refusal)
-                        } else if model.printMode == .booklet {
+                        }
+                        if model.printMode == .booklet {
                             BookletSettings()
                             if let job = model.job {
                                 BookletPreflight(job: job)
@@ -118,6 +119,7 @@ private struct BookletSettings: View {
                             .font(.system(size: 10)).foregroundStyle(.tertiary)
                     }
                 }
+                WatermarkSettings()
                 GridRow {
                     SettingLabel("Margins")
                     Toggle("Shrink slightly so nothing is cut off", isOn: $model.shrinkToSafeArea)
@@ -162,11 +164,40 @@ private struct DocumentSettings: View {
                 }
                 GridRow {
                     SettingLabel("Paper")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Picker("", selection: $model.paperChoice) {
+                            Text("Match document").tag(PaperChoice.matchDocument)
+                            Text("C5 envelope").tag(PaperChoice.envelope(.c5))
+                            Text("C4 envelope").tag(PaperChoice.envelope(.c4))
+                            Text("#10 envelope").tag(PaperChoice.envelope(.number10))
+                            Text("Custom size…").tag(PaperChoice.custom)
+                        }
+                        .labelsHidden().frame(width: 240)
+                        if model.paperChoice == .custom {
+                            HStack {
+                                TextField("Width", value: $model.customWidthMM, format: .number)
+                                Text("×")
+                                TextField("Height", value: $model.customHeightMM, format: .number)
+                                Text("mm")
+                            }
+                            .textFieldStyle(.roundedBorder).frame(width: 240)
+                            Text("Width 100–330.2 mm · Length 148–660.4 mm · Bypass tray")
+                                .font(.system(size: 10)).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                WatermarkSettings()
+                GridRow {
+                    SettingLabel("Tray")
                     Picker("", selection: $model.trayChoice) {
                         Text("Choose automatically").tag(String?.none)
                         ForEach(model.selectableTrays, id: \.source) { tray in
                             Text("\(tray.source) — \(tray.describesPaper)")
                                 .tag(String?.some(tray.source))
+                        }
+                        ForEach(model.extraDriverTrays, id: \.self) { source in
+                            Text(source == "tray-6" ? "Tray 6 (OHCF)" : "Tray 7 (OHCF)")
+                                .tag(String?.some(source))
                         }
                     }
                     .labelsHidden().frame(width: 240)
@@ -196,6 +227,29 @@ private struct DocumentSettings: View {
                 }
             }
             .font(.system(size: 12))
+        }
+    }
+}
+
+private struct WatermarkSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        GridRow {
+            SettingLabel("Watermark")
+            VStack(alignment: .leading, spacing: 6) {
+                Picker("", selection: $model.watermark) {
+                    ForEach(WatermarkChoice.allCases, id: \.self) { choice in
+                        Text(choice.label).tag(choice)
+                    }
+                }
+                .labelsHidden().frame(width: 240)
+                if model.watermark == .custom {
+                    TextField("Watermark text", text: $model.customWatermark)
+                        .textFieldStyle(.roundedBorder).frame(width: 240)
+                }
+            }
         }
     }
 }
@@ -298,27 +352,19 @@ private struct HandlingCard: View {
                 Label(model.driverQueueProblem ?? "The Xerox driver queue is not available.",
                       systemImage: "exclamationmark.triangle.fill")
                     .font(.system(size: 11)).foregroundStyle(.orange)
-                Text("Secure print, tri-folds, separators and accounting need it. "
+                Text("Secure, sample, delayed and mailbox jobs, tri-folds, square fold, trim, "
+                     + "driver punch, gloss, blank-page skipping, mirroring, banners, blank covers, "
+                     + "OHCF trays, separators and accounting need it. "
                      + "Everything else still works over the network.")
                     .font(.system(size: 10)).foregroundStyle(.secondary)
-            } else {
+            } else if let queue = model.driverQueue {
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 10) {
-                    GridRow {
-                        SettingLabel("Release")
-                        VStack(alignment: .leading, spacing: 5) {
-                            Toggle("Hold for a passcode at the machine", isOn: $model.securePrint)
-                                .font(.system(size: 12))
-                            if model.securePrint {
-                                HStack(spacing: 8) {
-                                    TextField("Passcode", text: $model.securePasscode)
-                                        .textFieldStyle(.roundedBorder).frame(width: 110)
-                                    Text("digits, 1–12. Released at the panel only.")
-                                        .font(.system(size: 10)).foregroundStyle(.tertiary)
-                                }
-                            }
-                            Toggle("Print one set first, hold the rest", isOn: $model.sampleSet)
-                                .font(.system(size: 12))
-                                .disabled(model.securePrint)
+                    if ["Secure", "Proof", "Delay", "StoreInFolder"].contains(where: {
+                        queue.supports("XRJobType", $0)
+                    }) {
+                        GridRow {
+                            SettingLabel("Release")
+                            DriverReleaseSettings(queue: queue)
                         }
                     }
                     if model.availableFolds.count > 1 {
@@ -331,10 +377,45 @@ private struct HandlingCard: View {
                                     }
                                 }
                                 .labelsHidden().frame(width: 240)
+                                if model.canSquareFold {
+                                    Picker("Square fold", selection: $model.squareFold) {
+                                        ForEach(SquareFold.allCases, id: \.self) { fold in
+                                            Text(fold.label).tag(fold)
+                                        }
+                                    }
+                                    .frame(width: 280)
+                                    if queue.supports("XRTrimBooklet", "True") {
+                                        Toggle("Trim the fore-edge", isOn: $model.trimBooklet)
+                                    }
+                                }
                                 if let note = foldNote {
                                     Text(note).font(.system(size: 10)).foregroundStyle(.tertiary)
                                 }
                             }
+                        }
+                    }
+                    if model.availableDriverPunches.count > 1 {
+                        GridRow {
+                            SettingLabel("Punch")
+                            VStack(alignment: .leading, spacing: 3) {
+                                Picker("", selection: $model.driverPunch) {
+                                    ForEach(model.availableDriverPunches, id: \.self) { punch in
+                                        Text(punch.label).tag(punch)
+                                    }
+                                }
+                                .labelsHidden().frame(width: 300)
+                                Text("Coil punch prepares sheets for GBC binding.")
+                                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    if queue.supports("XRGlossLevel", "Enhanced")
+                        || queue.supports("XRSkipBlankPages", "True")
+                        || queue.supports("MirrorPrint", "True")
+                        || queue.supports("XRBannerSheet", "AtStart") {
+                        GridRow {
+                            SettingLabel("Finish")
+                            DriverFinishSettings(queue: queue)
                         }
                     }
                     GridRow {
@@ -378,6 +459,77 @@ private struct HandlingCard: View {
         guard fold.needsTriFoldModule else { return nil }
         let sizes = fold.permittedPaper.map(\.name).joined(separator: " or ")
         return "\(sizes) only, 60–90 g/m² uncoated, delivered to the fold tray."
+    }
+}
+
+private struct DriverReleaseSettings: View {
+    @Environment(AppModel.self) private var model
+    let queue: DriverQueue
+
+    var body: some View {
+        @Bindable var model = model
+        VStack(alignment: .leading, spacing: 5) {
+            if queue.supportsSecurePrint {
+                Toggle("Hold for a passcode at the machine", isOn: $model.securePrint)
+                if model.securePrint {
+                    HStack(spacing: 8) {
+                        TextField("Passcode", text: $model.securePasscode)
+                            .textFieldStyle(.roundedBorder).frame(width: 110)
+                        Text("digits, 1–12. Released at the panel only.")
+                            .font(.system(size: 10)).foregroundStyle(.tertiary)
+                    }
+                }
+            }
+            if queue.supports("XRJobType", "Proof") {
+                Toggle("Print one set first, hold the rest", isOn: $model.sampleSet)
+                    .disabled(model.securePrint)
+            }
+            if queue.supports("XRJobType", "Delay") {
+                Toggle("Print later", isOn: $model.delayPrint)
+                    .disabled(model.securePrint || model.sampleSet || model.storeInMailbox)
+                if model.delayPrint {
+                    DatePicker("Release at", selection: $model.delayUntil, in: Date()...,
+                               displayedComponents: [.date, .hourAndMinute])
+                        .controlSize(.small).fixedSize()
+                        .disabled(model.securePrint || model.sampleSet || model.storeInMailbox)
+                }
+            }
+            if queue.supports("XRJobType", "StoreInFolder") {
+                Toggle("Save to mailbox, don't print", isOn: $model.storeInMailbox)
+                    .disabled(model.securePrint || model.sampleSet)
+                if model.storeInMailbox {
+                    Stepper("Mailbox \(model.mailboxNumber)", value: $model.mailboxNumber, in: 1...500)
+                        .fixedSize().disabled(model.securePrint || model.sampleSet)
+                }
+            }
+        }
+        .font(.system(size: 12))
+    }
+}
+
+private struct DriverFinishSettings: View {
+    @Environment(AppModel.self) private var model
+    let queue: DriverQueue
+
+    var body: some View {
+        @Bindable var model = model
+        VStack(alignment: .leading, spacing: 5) {
+            if queue.supports("XRGlossLevel", "Enhanced") {
+                Toggle("Enhanced gloss", isOn: $model.enhancedGloss)
+            }
+            if queue.supports("XRSkipBlankPages", "True") {
+                Toggle("Skip blank pages", isOn: $model.skipBlankPages)
+            }
+            if queue.supports("MirrorPrint", "True") {
+                Toggle("Mirror image", isOn: $model.mirror)
+            }
+            if queue.supports("XRBannerSheet", "AtStart") {
+                Toggle("Banner sheet first", isOn: $model.bannerSheet)
+                Text("Secure, delayed and folded jobs suppress banner sheets.")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+        }
+        .font(.system(size: 12))
     }
 }
 
@@ -457,6 +609,15 @@ private struct CoversCard: View {
                     }
                 }
                 .font(.system(size: 12))
+
+                if model.driverQueue != nil {
+                    Toggle("Blank insert (nothing printed on covers)", isOn: $model.blankCovers)
+                        .font(.system(size: 12))
+                    if model.blankCovers && model.coverTray == nil {
+                        Text("Choose a cover tray for blank inserts through the driver.")
+                            .font(.system(size: 10)).foregroundStyle(.secondary)
+                    }
+                }
 
                 if model.coverFront && model.coverBack {
                     Text("Both covers use the same paper — this printer accepts only one "

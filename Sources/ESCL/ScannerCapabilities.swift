@@ -72,6 +72,41 @@ public struct ScanSourceCapabilities: Hashable, Sendable {
     }
 }
 
+/// Device-defined adjustment limits keep the controls and requests in step.
+public struct ScanAdjustRange: Hashable, Sendable {
+    public var min: Int
+    public var max: Int
+    public var normal: Int
+    public var step: Int
+
+    public init(min: Int, max: Int, normal: Int, step: Int) {
+        self.min = min
+        self.max = max
+        self.normal = normal
+        self.step = step
+    }
+}
+
+public enum ScanFileSize: String, CaseIterable, Hashable, Sendable, Codable {
+    case smaller, normal, best
+
+    public var label: String {
+        switch self {
+        case .smaller: return "Smaller"
+        case .normal: return "Normal"
+        case .best: return "Best quality"
+        }
+    }
+
+    public func compression(in range: ScanAdjustRange) -> Int {
+        switch self {
+        case .smaller: return range.max
+        case .normal: return range.normal
+        case .best: return range.min
+        }
+    }
+}
+
 public struct ScannerCapabilities: Hashable, Sendable {
     public var version: String
     public var makeAndModel: String
@@ -81,6 +116,10 @@ public struct ScannerCapabilities: Hashable, Sendable {
     public var feeder: ScanSourceCapabilities?
     public var feederSupportsDuplex: Bool
     public var feederCapacity: Int?
+    public var brightness: ScanAdjustRange? = nil
+    public var contrast: ScanAdjustRange? = nil
+    public var sharpen: ScanAdjustRange? = nil
+    public var compressionFactor: ScanAdjustRange? = nil
 
     public var availableSources: [ScanSource] {
         var out: [ScanSource] = []
@@ -101,6 +140,10 @@ public struct ScanSettings: Hashable, Sendable {
     public var intent: ScanIntent
     public var duplex: Bool
     public var format: String
+    public var brightness: Int?
+    public var contrast: Int?
+    public var sharpen: Int?
+    public var compressionFactor: Int?
     /// nil scans the source's full area.
     public var region: (width: ScanUnits, height: ScanUnits)?
 
@@ -111,7 +154,11 @@ public struct ScanSettings: Hashable, Sendable {
         intent: ScanIntent = .document,
         duplex: Bool = false,
         format: String = "application/pdf",
-        region: (width: ScanUnits, height: ScanUnits)? = nil
+        region: (width: ScanUnits, height: ScanUnits)? = nil,
+        brightness: Int? = nil,
+        contrast: Int? = nil,
+        sharpen: Int? = nil,
+        compressionFactor: Int? = nil
     ) {
         self.source = source
         self.colourMode = colourMode
@@ -120,17 +167,26 @@ public struct ScanSettings: Hashable, Sendable {
         self.duplex = duplex
         self.format = format
         self.region = region
+        self.brightness = brightness
+        self.contrast = contrast
+        self.sharpen = sharpen
+        self.compressionFactor = compressionFactor
     }
 
     public static func == (a: ScanSettings, b: ScanSettings) -> Bool {
         a.source == b.source && a.colourMode == b.colourMode
             && a.resolution == b.resolution && a.intent == b.intent
             && a.duplex == b.duplex && a.format == b.format
+            && a.brightness == b.brightness && a.contrast == b.contrast
+            && a.sharpen == b.sharpen && a.compressionFactor == b.compressionFactor
             && a.region?.width == b.region?.width && a.region?.height == b.region?.height
     }
     public func hash(into hasher: inout Hasher) {
         hasher.combine(source); hasher.combine(colourMode); hasher.combine(resolution)
         hasher.combine(intent); hasher.combine(duplex); hasher.combine(format)
+        hasher.combine(brightness); hasher.combine(contrast)
+        hasher.combine(sharpen); hasher.combine(compressionFactor)
+        hasher.combine(region?.width); hasher.combine(region?.height)
     }
 
     /// The ScanSettings document the scanner expects.
@@ -153,6 +209,12 @@ public struct ScanSettings: Hashable, Sendable {
         // makes some scanners reject the whole job.
         let duplexXML = source == .feeder ? "  <scan:Duplex>\(duplex)</scan:Duplex>\n" : ""
 
+        let adjustments = [("Brightness", brightness), ("Contrast", contrast),
+                           ("Sharpen", sharpen), ("CompressionFactor", compressionFactor)]
+            .compactMap { name, value in
+                value.map { "  <scan:\(name)>\($0)</scan:\(name)>\n" }
+            }.joined()
+
         return """
             <?xml version="1.0" encoding="UTF-8"?>
             <scan:ScanSettings xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm" \
@@ -162,7 +224,7 @@ public struct ScanSettings: Hashable, Sendable {
             \(regionXML)  <scan:ColorMode>\(colourMode.rawValue)</scan:ColorMode>
               <scan:XResolution>\(resolution)</scan:XResolution>
               <scan:YResolution>\(resolution)</scan:YResolution>
-              <pwg:DocumentFormat>\(format)</pwg:DocumentFormat>
+            \(adjustments)  <pwg:DocumentFormat>\(format)</pwg:DocumentFormat>
               <scan:DocumentFormatExt>\(format)</scan:DocumentFormatExt>
             \(duplexXML)  <scan:Intent>\(intent.rawValue)</scan:Intent>
             </scan:ScanSettings>

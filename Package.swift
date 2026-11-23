@@ -26,7 +26,8 @@ let package = Package(
         .target(name: "ESCL", dependencies: ["Units"]),
         .target(name: "DriverBackend", dependencies: ["JobBuilder", "Capabilities", "Imposition", "Units"]),
         .target(name: "PDFInspect", dependencies: ["Units"]),
-        .target(name: "PDFWriter", dependencies: ["Imposition", "PDFInspect", "Units"]),
+        .target(name: "PDFWriter", dependencies: ["Imposition", "PDFInspect", "Units"],
+                linkerSettings: [.linkedFramework("Vision")]),
         .target(name: "PrinterSession", dependencies: [
             "IPPCore", "IPPClient", "JobBuilder", "Capabilities",
         ]),

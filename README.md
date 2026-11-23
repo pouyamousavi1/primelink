@@ -29,11 +29,12 @@ settings now behave when printing from Word or Pages as well.
 
 | Section | What it does |
 |---|---|
-| **Print — Booklet** | Any PDF, any size: pick the finished page size and it scales to fit. Paper, tray and page order all derived |
-| **Print — Document** | Staple, punch, duplex, colour, quality, covers on their own stock, pages per sheet, page ranges, output bin |
-| **Scan** | Flatbed or **duplex feeder**, 250 sheets, up to A3, 200–600 dpi, to PDF or JPEG, with blank sides dropped automatically |
+| **Print — Booklet** | Any PDF, any size: pick the finished page size and it scales to fit. Paper, tray and page order all derived; text watermarks |
+| **Print — Document** | Staple, punch, duplex, colour, quality, covers on their own stock, pages per sheet, page ranges, output bin; envelopes and XLS from the bypass; text watermarks |
+| **Print — Driver** | Square fold, trim, coil punch, trays 6–7, save to mailbox, delay and gloss |
+| **Scan** | Flatbed or **duplex feeder**, 250 sheets, up to A3, 200–600 dpi, to PDF or JPEG, with blank sides dropped automatically; original type, image adjustments, file size and searchable PDF on the Mac |
 | **Jobs** | The live queue — hold, release, cancel, pause, clear |
-| **Printer** | Trays with paper *and feed direction*, toner and drum levels, the device's own alert text |
+| **Printer** | Trays with paper *and feed direction*, toner and drum levels with Xerox part numbers and yields, the device's own alert text |
 | **Settings** | The printer's own CentreWare interface, embedded rather than badly reimplemented |
 
 Saved setups run through all of it: name a configuration — "Course handbook:

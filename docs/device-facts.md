@@ -190,7 +190,16 @@ Two rules the vendor applies to every job, which the driver backend mirrors:
 
 ## Unresolved
 
-**Whether a SquareFold Trimmer is fitted.** Originally recorded here as "not
+The owner confirms the full Xerox brochure PC9BR-01U configuration is fitted:
+two-tray Oversized HCF (trays 6–7), Production Ready Booklet Maker Finisher,
+C/Z tri-fold unit, 2/4-hole punch, GBC AdvancedPunch Pro, SquareFold Trimmer and
+LAN fax kit. The recorded IPP reply lists only trays 1–4 plus manual, and a
+stitcher, folder, puncher and stacker. The app therefore trusts the owner's
+declaration for the driver queue, using the in-app “Match print queue to
+hardware” button with macOS administrator approval. The IPP route still gates
+features on what the device reports.
+
+**Earlier SquareFold evidence.** Originally recorded here as "not
 fitted", on the strength of two absences: `printer-finisher` lists only
 stitcher, folder, puncher and stacker, and SNMP `sysDescr` names no trimmer.
 That inference does not hold. `hrDeviceDescr` names the unit
@@ -204,8 +213,6 @@ The `prtFinisher` MIB group (1.3.6.1.2.1.43.30) is populated with twelve
 subunits of types `16, 3, 8, 8, 8, 3, 4, 4, 6, 4, 6, 4`, but that enumeration
 has not been checked against RFC 3806, so it is not evidence either way.
 
-The definitive source is the printer's own Configuration Report, from the
-control panel or from CentreWare with an admin login (`prop.htm` returns 401
-anonymously). Until then square-fold and trim controls stay gated on positive
-detection — which is the right behaviour regardless, since a control that
-silently does nothing is worse than no control.
+The printer's Configuration Report, from the control panel or CentreWare with
+an admin login (`prop.htm` returns 401 anonymously), can corroborate the owner's
+declaration independently.

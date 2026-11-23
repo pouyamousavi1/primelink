@@ -1,6 +1,9 @@
 import Foundation
 import IPPCore
 import Capabilities
+import CoreGraphics
+import CoreText
+import AppKit // NSAttributedString.Key.font/.foregroundColor live here, not in Foundation
 
 /// The recorded responses every test builds on, in one place.
 ///
@@ -43,5 +46,56 @@ public enum Fixture {
     /// Capabilities exactly as the real machine reported them.
     public static func liveCapabilities() throws -> PrinterCapabilities {
         try CapabilitiesParser.parse(try printerMessage())
+    }
+}
+
+// Synthetic PDFs stay offline and make image-only OCR input reproducible.
+
+extension Fixture {
+    public static func pdf(pages: [String], imageOnly: Bool = false, boxes: [CGRect]? = nil) throws -> Data {
+        let data = NSMutableData()
+        guard let consumer = CGDataConsumer(data: data as CFMutableData),
+              let context = CGContext(consumer: consumer, mediaBox: nil, nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        for (index, text) in pages.enumerated() {
+            var box = boxes?[index] ?? CGRect(x: 0, y: 0, width: 612, height: 792)
+            let info = [kCGPDFContextMediaBox as String: withUnsafeBytes(of: &box) { Data($0) }] as CFDictionary
+            context.beginPDFPage(info)
+            if imageOnly {
+                let bitmap = try textBitmap(text)
+                context.draw(bitmap, in: box)
+            } else {
+                drawTestText(text, in: context, box: box)
+            }
+            context.endPDFPage()
+        }
+        context.closePDF()
+        return data as Data
+    }
+
+    public static func textBitmap(_ text: String) throws -> CGImage {
+        let box = CGRect(x: 0, y: 0, width: 1224, height: 1584)
+        guard let bitmap = CGContext(
+            data: nil, width: 1224, height: 1584, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        bitmap.setFillColor(gray: 1, alpha: 1)
+        bitmap.fill(box)
+        drawTestText(text, in: bitmap, box: box)
+        guard let image = bitmap.makeImage() else { throw CocoaError(.fileWriteUnknown) }
+        return image
+    }
+
+    private static func drawTestText(_ text: String, in context: CGContext, box: CGRect) {
+        let font = CTFontCreateWithName("Helvetica-Bold" as CFString, box.width / 24, nil)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+            .font: font, .foregroundColor: CGColor(gray: 0, alpha: 1),
+        ]))
+        context.textMatrix = .identity
+        context.textPosition = CGPoint(x: box.minX + box.width / 10, y: box.midY)
+        CTLineDraw(line, context)
     }
 }

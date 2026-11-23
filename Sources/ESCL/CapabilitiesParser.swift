@@ -27,7 +27,11 @@ enum CapabilitiesParser {
             platen: delegate.build(.platen),
             feeder: delegate.build(.feeder),
             feederSupportsDuplex: delegate.adfDuplex,
-            feederCapacity: delegate.feederCapacity
+            feederCapacity: delegate.feederCapacity,
+            brightness: delegate.ranges["BrightnessSupport"],
+            contrast: delegate.ranges["ContrastSupport"],
+            sharpen: delegate.ranges["SharpenSupport"],
+            compressionFactor: delegate.ranges["CompressionFactorSupport"]
         )
     }
 
@@ -44,6 +48,12 @@ enum CapabilitiesParser {
         var adfDuplex = false
         var feederCapacity: Int?
 
+        var ranges: [String: ScanAdjustRange] = [:]
+        private var adjustment: String?
+        private var rangeValues: [String: Int] = [:]
+        private let adjustmentNames: Set<String> = [
+            "BrightnessSupport", "ContrastSupport", "SharpenSupport", "CompressionFactorSupport",
+        ]
         private let platen = Section()
         private let adf = Section()
         private var current: Section?
@@ -71,7 +81,12 @@ enum CapabilitiesParser {
                     namespaceURI: String?, qualifiedName: String?,
                     attributes: [String: String] = [:]) {
             text = ""
-            switch localName(element) {
+            let name = localName(element)
+            if adjustmentNames.contains(name) {
+                adjustment = name
+                rangeValues = [:]
+            }
+            switch name {
             case "Platen": current = platen
             case "Adf":    current = adf
             default: break
@@ -87,6 +102,21 @@ enum CapabilitiesParser {
             let name = localName(element)
             let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
             text = ""
+
+            if let adjustment {
+                if ["Min", "Max", "Normal", "Step"].contains(name), let number = Int(value) {
+                    rangeValues[name] = number
+                }
+                if name == adjustment {
+                    if let min = rangeValues["Min"], let max = rangeValues["Max"],
+                       let normal = rangeValues["Normal"], let step = rangeValues["Step"],
+                       min <= normal, normal <= max, step > 0 {
+                        ranges[adjustment] = ScanAdjustRange(min: min, max: max, normal: normal, step: step)
+                    }
+                    self.adjustment = nil
+                }
+                return
+            }
 
             switch name {
             case "Version" where version.isEmpty:           version = value

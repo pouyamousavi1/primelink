@@ -1,6 +1,7 @@
 import Foundation
 import CoreGraphics
 import CoreText
+import PDFKit
 import Imposition
 import Units
 
@@ -78,5 +79,36 @@ enum Draw {
         ctx.addLine(to: CGPoint(x: p.x, y: p.y + arm))
         ctx.strokePath()
         ctx.restoreGState()
+    }
+}
+
+extension Draw {
+    /// Preserve every page box when rebuilding a source PDF.
+    static func pageInfo(_ page: CGPDFPage) -> CFDictionary {
+        let boxes: [(CFString, CGPDFBox)] = [
+            (kCGPDFContextMediaBox, .mediaBox), (kCGPDFContextCropBox, .cropBox),
+            (kCGPDFContextBleedBox, .bleedBox), (kCGPDFContextTrimBox, .trimBox),
+            (kCGPDFContextArtBox, .artBox),
+        ]
+        var info: [String: Any] = [:]
+        for (key, kind) in boxes {
+            var box = page.getBoxRect(kind)
+            info[key as String] = withUnsafeBytes(of: &box) { Data($0) }
+        }
+        return info as CFDictionary
+    }
+}
+
+extension Draw {
+    /// PDFKit restores rotation because CoreGraphics page dictionaries omit it.
+    static func restoringRotations(_ data: Data, from source: CGPDFDocument) throws -> Data {
+        let rotated = (1 ... source.numberOfPages).contains { source.page(at: $0)?.rotationAngle != 0 }
+        guard rotated else { return data }
+        guard let output = PDFDocument(data: data) else { throw CocoaError(.fileReadCorruptFile) }
+        for index in 0 ..< output.pageCount {
+            output.page(at: index)?.rotation = Int(source.page(at: index + 1)?.rotationAngle ?? 0)
+        }
+        guard let result = output.dataRepresentation() else { throw CocoaError(.fileWriteUnknown) }
+        return result
     }
 }

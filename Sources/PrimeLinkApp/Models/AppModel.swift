@@ -44,6 +44,24 @@ enum PrintMode: String, CaseIterable, Hashable {
     var label: String { self == .booklet ? "Booklet" : "Document" }
 }
 
+enum PaperChoice: Hashable {
+    case matchDocument, envelope(PaperSize), custom
+}
+
+enum WatermarkChoice: String, CaseIterable, Hashable {
+    case none, draft, confidential, copy, custom
+
+    var label: String {
+        switch self {
+        case .none: return "None"
+        case .draft: return "DRAFT"
+        case .confidential: return "CONFIDENTIAL"
+        case .copy: return "COPY"
+        case .custom: return "Custom…"
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class AppModel {
@@ -76,6 +94,30 @@ final class AppModel {
     private(set) var refusal: BookletRefusal?
 
     // MARK: - Choices
+
+    var paperChoice: PaperChoice = .matchDocument { didSet { rebuild() } }
+    var customWidthMM: Double = 210 { didSet { rebuild() } }
+    var customHeightMM: Double = 660 { didSet { rebuild() } }
+    var watermark: WatermarkChoice = .none { didSet { rebuild() } }
+    var customWatermark = "" { didSet { rebuild() } }
+
+    var paperOverride: PaperSize? {
+        switch paperChoice {
+        case .matchDocument: return nil
+        case .envelope(let size): return size
+        case .custom: return .custom(widthMM: customWidthMM, heightMM: customHeightMM)
+        }
+    }
+
+    var watermarkText: String? {
+        switch watermark {
+        case .none: return nil
+        case .custom:
+            let text = customWatermark.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty ? nil : text
+        default: return watermark.label
+        }
+    }
 
     var copies: Int = 1 { didSet { rebuild() } }
     /// Deliberately not pre-selected on a fresh document: colour is asked per
@@ -122,11 +164,25 @@ final class AppModel {
 
     private(set) var driverQueue: DriverQueue?
     private(set) var driverQueueProblem: String?
+    private(set) var hardwareMatchError: String?
+    private(set) var isMatchingHardware = false
 
     var securePrint = false { didSet { rebuild() } }
     var securePasscode = "" { didSet { rebuild() } }
     var sampleSet = false { didSet { rebuild() } }
     var driverFold: DriverFold = .none { didSet { rebuild() } }
+    var squareFold: SquareFold = .off { didSet { rebuild() } }
+    var trimBooklet = false { didSet { rebuild() } }
+    var delayPrint = false { didSet { rebuild() } }
+    var delayUntil: Date = Date().addingTimeInterval(3600) { didSet { rebuild() } }
+    var storeInMailbox = false { didSet { rebuild() } }
+    var mailboxNumber: Int = 1 { didSet { rebuild() } }
+    var driverPunch: DriverPunch = .none { didSet { rebuild() } }
+    var enhancedGloss = false { didSet { rebuild() } }
+    var skipBlankPages = false { didSet { rebuild() } }
+    var mirror = false { didSet { rebuild() } }
+    var bannerSheet = false { didSet { rebuild() } }
+    var blankCovers = false { didSet { rebuild() } }
     var separatorsAfterSet = false { didSet { rebuild() } }
     var separatorTray: String? = nil { didSet { rebuild() } }
     var bindingShift: Double = 0 { didSet { rebuild() } }
@@ -136,10 +192,14 @@ final class AppModel {
     /// The driver-route job these settings describe.
     var driverRequest: DriverJobRequest {
         let jobType: DriverJobType
-        if securePrint && !securePasscode.isEmpty {
+        if securePrint {
             jobType = .secure(passcode: securePasscode)
         } else if sampleSet {
             jobType = .sampleSet
+        } else if storeInMailbox {
+            jobType = .store(mailbox: mailboxNumber)
+        } else if delayPrint {
+            jobType = .delayed(at: delayUntil)
         } else {
             jobType = .normal
         }
@@ -155,17 +215,25 @@ final class AppModel {
             copies: copies,
             colour: colour == .colour,
             duplex: duplex != .oneSided,
-            paper: plainJob?.paper ?? document?.paper,
-            tray: trayChoice,
+            paper: paperOverride ?? plainJob?.paper ?? document?.paper,
+            tray: paperOverride == nil ? trayChoice : "manual",
             jobType: jobType,
             fold: driverFold,
+            squareFold: canSquareFold ? squareFold : .off,
+            trimBooklet: canSquareFold && trimBooklet,
             frontCoverTray: coverFront ? coverTray : nil,
             backCoverTray: coverBack ? coverTray : nil,
             separatorsAfterEachSet: separatorsAfterSet,
             separatorTray: separatorTray,
             imageShift: bindingShift == 0 ? nil
                 : (side1: Points(bindingShift), side2: Points(bindingShift)),
-            accounting: accounting)
+            accounting: accounting,
+            punch: driverPunch,
+            enhancedGloss: enhancedGloss,
+            skipBlankPages: skipBlankPages,
+            mirror: mirror,
+            bannerSheet: bannerSheet,
+            blankCovers: blankCovers)
     }
 
     /// Whether this job must go through the Xerox driver rather than IPP.
@@ -185,6 +253,39 @@ final class AppModel {
             guard fold != .none else { return true }
             if fold.needsTriFoldModule { return driverQueue.supportsTriFold }
             return driverQueue.supportsFolding
+        }
+    }
+
+    var canSquareFold: Bool {
+        (driverFold == .bookletFold || driverFold == .bookletFoldAndStaple)
+            && driverQueue?.supportsSquareFold == true
+    }
+
+    var availableDriverPunches: [DriverPunch] {
+        guard let driverQueue else { return [.none] }
+        return DriverPunch.allCases.filter {
+            switch $0 {
+            case .none: return true
+            case .swedish: return driverQueue.supports("XRPunchOption", "SwedishPunch")
+            case .coil: return driverQueue.supportsCoilPunch
+            }
+        }
+    }
+
+    /// Keep the administrator prompt and its process wait off the main actor.
+    func matchQueueToHardware() async {
+        guard let queue = driverQueue, !isMatchingHardware else { return }
+        isMatchingHardware = true
+        hardwareMatchError = nil
+        defer { isMatchingHardware = false }
+        do {
+            try await Task.detached {
+                try DriverQueueFinder().applyInstallables(FittedHardware.installables, to: queue)
+            }.value
+            refreshDriverQueue()
+            hardwareMatchError = driverQueueProblem
+        } catch {
+            hardwareMatchError = "\(error)"
         }
     }
 
@@ -317,17 +418,29 @@ final class AppModel {
                 punch: punch,
                 quality: quality,
                 collate: collate,
-                tray: trayChoice,
+                // These trays are declared by the driver and absent from IPP.
+                tray: paperOverride == nil && (trayChoice == "tray-6" || trayChoice == "tray-7") ? nil : trayChoice,
                 outputBin: outputBin,
                 pageRange: parsedPageRange,
                 pagesPerSheet: pagesPerSheet,
                 mediaOverride: MediaOverride.covers(
                     front: coverFront, back: coverBack, pageCount: document.pageCount,
                     tray: coverTray, mediaType: coverMediaType),
-                contentOptimise: contentOptimise
+                contentOptimise: contentOptimise,
+                paperOverride: paperOverride
             )
             switch PlainJobBuilder.build(request, capabilities: capabilities) {
-            case .success(let built): plainJob = built; refusal = nil
+            case .success(var built):
+                if paperOverride?.isExtraLong == true,
+                   driverFold != .none || driverPunch != .none {
+                    built.findings.append(Finding(.blocking, .extraLongSheet,
+                        "Extra-long sheets cannot be folded or punched."))
+                    plainJob = nil
+                    refusal = BookletRefusal(built.findings)
+                } else {
+                    plainJob = built
+                    refusal = nil
+                }
             case .failure(let why):   plainJob = nil;   refusal = why
             }
             return
@@ -380,7 +493,9 @@ final class AppModel {
         .scan(ScanPreset(
             source: scan.source, colour: scan.colour, resolution: scan.resolution,
             duplex: scan.duplex, paperName: scan.regionPaper?.name,
-            asJPEG: scan.asJPEG, removeBlankPages: scan.removeBlankPages))
+            asJPEG: scan.asJPEG, removeBlankPages: scan.removeBlankPages,
+            intent: scan.intent, brightness: scan.brightness, contrast: scan.contrast,
+            sharpen: scan.sharpen, fileSize: scan.fileSize, makeSearchable: scan.makeSearchable))
     }
 
     /// Applies a preset, switching mode or section if needed so the effect is
@@ -411,6 +526,12 @@ final class AppModel {
             scan.duplex = p.duplex
             scan.asJPEG = p.asJPEG
             scan.removeBlankPages = p.removeBlankPages
+            scan.intent = p.intent ?? .document
+            scan.brightness = p.brightness ?? 0
+            scan.contrast = p.contrast ?? 0
+            scan.sharpen = p.sharpen ?? 0
+            scan.fileSize = p.fileSize ?? .normal
+            scan.makeSearchable = p.makeSearchable ?? false
             scan.regionPaper = p.paperName.flatMap { name in
                 PaperSize.known.first { $0.name == name }
             }
@@ -428,11 +549,12 @@ final class AppModel {
         if staple != .none { parts.append(staple.label.lowercased()) }
         if punch != .none { parts.append(punch.label.lowercased()) }
         if quality != .normal { parts.append("high quality") }
+        if let watermarkText { parts.append("watermark: \(watermarkText)") }
         if let bin = outputBin { parts.append("to \(bin)") }
         return parts.isEmpty ? "No staple or punch" : parts.joined(separator: " · ")
     }
     var finishingIsActive: Bool {
-        staple != .none || punch != .none || quality != .normal || outputBin != nil
+        staple != .none || punch != .none || quality != .normal || outputBin != nil || watermarkText != nil
     }
 
     var coversSummary: String {
@@ -448,8 +570,23 @@ final class AppModel {
 
     var handlingSummary: String {
         var parts: [String] = []
-        if securePrint { parts.append("held for a passcode") }
-        if sampleSet { parts.append("sample set") }
+        switch driverRequest.jobType {
+        case .normal: break
+        case .secure: parts.append("held for a passcode")
+        case .sampleSet: parts.append("sample set")
+        case .store(let mailbox): parts.append("saved to mailbox \(mailbox)")
+        case .delayed(let date):
+            parts.append("delayed to \(date.formatted(date: .omitted, time: .shortened))")
+        }
+        if canSquareFold && squareFold != .off { parts.append("square fold") }
+        if canSquareFold && trimBooklet { parts.append("trimmed") }
+        if driverPunch == .swedish { parts.append("swedish 4-hole") }
+        if driverPunch == .coil { parts.append("coil punch") }
+        if enhancedGloss { parts.append("enhanced gloss") }
+        if skipBlankPages { parts.append("skip blanks") }
+        if mirror { parts.append("mirrored") }
+        if bannerSheet { parts.append("banner sheet") }
+        if blankCovers && (coverFront || coverBack) { parts.append("blank covers") }
         if driverFold != .none { parts.append(driverFold.label.lowercased()) }
         if separatorsAfterSet { parts.append("separators") }
         if bindingShift > 0 {
@@ -459,8 +596,11 @@ final class AppModel {
         return parts.isEmpty ? "Print straight away" : parts.joined(separator: " · ").capitalizedFirst
     }
     var handlingIsActive: Bool {
-        securePrint || sampleSet || driverFold != .none || separatorsAfterSet
-            || bindingShift > 0 || !accountingUserID.isEmpty
+        securePrint || sampleSet || storeInMailbox || delayPrint
+            || driverFold != .none || (canSquareFold && (squareFold != .off || trimBooklet))
+            || driverPunch != .none || enhancedGloss || skipBlankPages || mirror || bannerSheet
+            || (blankCovers && (coverFront || coverBack)) || separatorsAfterSet
+            || bindingShift > 0 || !accountingUserID.isEmpty || !accountingAccountID.isEmpty
     }
 
     // MARK: - What this machine can offer
@@ -513,7 +653,27 @@ final class AppModel {
         capabilities?.trays.filter { $0.source != "auto" && !$0.isUnavailable } ?? []
     }
 
+    var extraDriverTrays: [String] {
+        (driverQueue?.extraTrays ?? []).filter { source in
+            !selectableTrays.contains { $0.source == source }
+        }
+    }
+
     // MARK: - Printing
+
+    /// Stamping happens once before any route transforms the document.
+    private func watermarkedSource(_ source: URL) throws -> URL? {
+        guard let watermarkText else { return nil }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("watermark-\(UUID().uuidString).pdf")
+        do {
+            try Watermark.stamp(source, text: watermarkText, to: url)
+            return url
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            throw error
+        }
+    }
 
     /// Sends an ordinary document: no imposition, the file as it is.
     func printDocument() async {
@@ -529,26 +689,28 @@ final class AppModel {
 
             // The printer refuses number-up above 1, so pages-per-sheet has to
             // be laid out here and sent as ordinary pages.
-            var documentURL = document.url
+            let stamped = try watermarkedSource(document.url)
+            defer { if let stamped { try? FileManager.default.removeItem(at: stamped) } }
+            var documentURL = stamped ?? document.url
             var temporary: URL?
+            defer { if let temporary { try? FileManager.default.removeItem(at: temporary) } }
             if pagesPerSheet > 1 {
                 phase = .imposing
                 let directory = FileManager.default.temporaryDirectory
                     .appendingPathComponent("nup-\(UUID().uuidString.prefix(8))")
                 try FileManager.default.createDirectory(
                     at: directory, withIntermediateDirectories: true)
+                temporary = directory
                 let output = directory.appendingPathComponent("\(name).pdf")
                 let plan = NUpImposer.plan(
                     sourcePages: document.pageBoxes,
                     sheetBox: (plainJob.paper ?? .a4).portraitPoints,
                     options: .init(perSheet: pagesPerSheet))
                 _ = try await ImposedPDFRenderer().render(
-                    nUp: plan, source: document.url, to: output)
+                    nUp: plan, source: documentURL, to: output)
                 documentURL = output
-                temporary = directory
                 phase = .printing(booklet: 1, of: 1)
             }
-            defer { if let temporary { try? FileManager.default.removeItem(at: temporary) } }
             let validated = try await client.validateJob(
                 jobName: name, jobAttributes: plainJob.attributes)
             guard validated.status.isSuccess else {
@@ -586,6 +748,10 @@ final class AppModel {
         phase = .printing(booklet: 1, of: 1)
 
         let request = driverRequest
+        if case .secure(let passcode) = request.jobType, passcode.isEmpty {
+            phase = .failed("Enter a passcode before sending a secure job.")
+            return
+        }
         let options = DriverOptionBuilder.options(for: request)
         let runner = DriverJobRunner()
 
@@ -596,8 +762,10 @@ final class AppModel {
         }
 
         do {
+            let stamped = try watermarkedSource(document.url)
+            defer { if let stamped { try? FileManager.default.removeItem(at: stamped) } }
             let submission = try runner.submit(
-                file: document.url, to: queue,
+                file: stamped ?? document.url, to: queue,
                 options: options, jobName: request.jobName)
             if case .secure = request.jobType {
                 phase = .finished("Held at the printer. Enter the passcode at the panel "
@@ -618,6 +786,8 @@ final class AppModel {
         guard let job, let document else { return }
         phase = .imposing
         do {
+            let stamped = try watermarkedSource(document.url)
+            defer { if let stamped { try? FileManager.default.removeItem(at: stamped) } }
             let outDir = FileManager.default.temporaryDirectory
                 .appendingPathComponent("Booklet-\(UUID().uuidString.prefix(8))")
             try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
@@ -629,7 +799,7 @@ final class AppModel {
                 var slice = job.plan
                 slice.sides = Array(job.plan.sides[signatureJob.sideRange])
                 let url = outDir.appendingPathComponent("b\(signatureJob.signature.index + 1).pdf")
-                _ = try await renderer.render(plan: slice, source: document.url, to: url)
+                _ = try await renderer.render(plan: slice, source: stamped ?? document.url, to: url)
                 rendered.append((signatureJob, url))
             }
 

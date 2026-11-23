@@ -24,6 +24,8 @@ public struct DriverJobRunner: Sendable {
     ) -> [String] {
         options.compactMap { key, value in
             guard let choices = queue.options[key], !choices.isEmpty else { return nil }
+            // CUPS parameterises custom PageSize when the queue advertises Custom.
+            if key == "PageSize", value.hasPrefix("Custom."), choices.contains("Custom") { return nil }
             // Free-text options (passcodes, IDs, times) have no choice list to check.
             return choices.contains(value) ? nil : "\(key)=\(value)"
         }.sorted()

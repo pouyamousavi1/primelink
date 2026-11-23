@@ -40,6 +40,41 @@ struct ScanSection: View {
                                 .pickerStyle(.segmented).labelsHidden().frame(width: 260)
                             }
                             GridRow {
+                                ScanLabel("Original")
+                                Picker("", selection: $scan.intent) {
+                                    ForEach([ScanIntent.document, .textAndGraphic, .photo], id: \.self) { intent in
+                                        Text(intent.label).tag(intent)
+                                    }
+                                }
+                                .labelsHidden().frame(width: 260)
+                            }
+                            if let range = capabilities.brightness {
+                                AdjustmentRow("Lighter / darker", value: $scan.brightness, range: range)
+                            }
+                            if let range = capabilities.contrast {
+                                AdjustmentRow("Contrast", value: $scan.contrast, range: range)
+                            }
+                            if let range = capabilities.sharpen {
+                                AdjustmentRow("Sharpness", value: $scan.sharpen, range: range)
+                            }
+                            if capabilities.compressionFactor != nil {
+                                GridRow {
+                                    ScanLabel("File size")
+                                    Picker("", selection: $scan.fileSize) {
+                                        ForEach(ScanFileSize.allCases, id: \.self) { size in
+                                            Text(size.label).tag(size)
+                                        }
+                                    }
+                                    .labelsHidden().frame(width: 260)
+                                }
+                            }
+                            GridRow {
+                                ScanLabel("Searchable PDF")
+                                Toggle("Make text searchable (OCR)", isOn: $scan.makeSearchable)
+                                    .disabled(scan.asJPEG)
+                                    .help("Recognise text on this Mac after scanning to PDF")
+                            }
+                            GridRow {
                                 ScanLabel("Resolution")
                                 Picker("", selection: $scan.resolution) {
                                     ForEach(sourceResolutions, id: \.self) { dpi in
@@ -89,7 +124,7 @@ struct ScanSection: View {
                             .foregroundStyle(.secondary)
                             .padding(.top, 2)
                     }
-                    ScanResultCard(phase: scan.phase, removedPages: scan.blankPagesRemoved)
+                    ScanResultCard(phase: scan.phase, removedPages: scan.blankPagesRemoved, message: scan.finishedMessage)
                 } else {
                     Card {
                         Label("Scanner not available", systemImage: "scanner")
@@ -152,6 +187,28 @@ struct ScanSection: View {
     }
 }
 
+private struct AdjustmentRow: View {
+    let title: String
+    @Binding var value: Int
+    let range: ScanAdjustRange
+
+    init(_ title: String, value: Binding<Int>, range: ScanAdjustRange) {
+        self.title = title
+        self._value = value
+        self.range = range
+    }
+
+    var body: some View {
+        GridRow {
+            ScanLabel(title)
+            Stepper(value: $value, in: range.min ... range.max, step: range.step) {
+                Text(value == range.normal ? "Normal" : "\(value)").monospacedDigit()
+            }
+            .frame(width: 130)
+        }
+    }
+}
+
 private struct ScanLabel: View {
     let text: String
     init(_ text: String) { self.text = text }
@@ -180,11 +237,15 @@ private struct ScannerCard: View {
 private struct ScanResultCard: View {
     let phase: ScanModel.Phase
     var removedPages: [Int] = []
+    var message: String?
 
     var body: some View {
         switch phase {
         case .finished(let files):
             Card("Saved") {
+                if let message {
+                    Text(message).font(.system(size: 11)).foregroundStyle(.secondary)
+                }
                 if !removedPages.isEmpty {
                     Text("\(removedPages.count) blank side\(removedPages.count == 1 ? "" : "s") removed.")
                         .font(.system(size: 11)).foregroundStyle(.secondary)

@@ -82,6 +82,19 @@ public enum DriverJobType: Hashable, Sendable {
     /// Prints one set, holds the rest.
     case sampleSet
     case delayed(at: Date)
+    case store(mailbox: Int)
+}
+
+public enum DriverPunch: String, CaseIterable, Hashable, Sendable, Codable {
+    case none, swedish, coil
+
+    public var label: String {
+        switch self {
+        case .none: return "No driver punch"
+        case .swedish: return "Swedish 4-hole"
+        case .coil: return "Coil punch (GBC AdvancedPunch Pro)"
+        }
+    }
 }
 
 public struct AccountingIdentity: Hashable, Sendable {
@@ -113,6 +126,12 @@ public struct DriverJobRequest: Hashable, Sendable {
     public var squareFold: SquareFold
     public var trimBooklet: Bool
     public var bookletLayout: Bool
+    public var punch: DriverPunch
+    public var enhancedGloss: Bool
+    public var skipBlankPages: Bool
+    public var mirror: Bool
+    public var bannerSheet: Bool
+    public var blankCovers: Bool
 
     /// Front and back covers may use *different* stock on this route, unlike IPP.
     public var frontCoverTray: String?
@@ -132,7 +151,10 @@ public struct DriverJobRequest: Hashable, Sendable {
         frontCoverTray: String? = nil, backCoverTray: String? = nil,
         separatorsAfterEachSet: Bool = false, separatorTray: String? = nil,
         imageShift: (side1: Points, side2: Points)? = nil,
-        accounting: AccountingIdentity? = nil
+        accounting: AccountingIdentity? = nil,
+        punch: DriverPunch = .none,
+        enhancedGloss: Bool = false, skipBlankPages: Bool = false,
+        mirror: Bool = false, bannerSheet: Bool = false, blankCovers: Bool = false
     ) {
         self.jobName = jobName; self.copies = copies; self.colour = colour
         self.duplex = duplex; self.paper = paper; self.tray = tray
@@ -142,14 +164,63 @@ public struct DriverJobRequest: Hashable, Sendable {
         self.separatorsAfterEachSet = separatorsAfterEachSet
         self.separatorTray = separatorTray
         self.imageShift = imageShift; self.accounting = accounting
+        self.punch = punch; self.enhancedGloss = enhancedGloss
+        self.skipBlankPages = skipBlankPages; self.mirror = mirror
+        self.bannerSheet = bannerSheet; self.blankCovers = blankCovers
     }
 
     public static func == (a: DriverJobRequest, b: DriverJobRequest) -> Bool {
-        a.jobName == b.jobName && a.copies == b.copies && a.fold == b.fold
-            && a.jobType == b.jobType && a.squareFold == b.squareFold
+        a.jobName == b.jobName
+            && a.copies == b.copies
+            && a.colour == b.colour
+            && a.duplex == b.duplex
+            && a.paper == b.paper
+            && a.tray == b.tray
+            && a.jobType == b.jobType
+            && a.fold == b.fold
+            && a.squareFold == b.squareFold
+            && a.trimBooklet == b.trimBooklet
+            && a.bookletLayout == b.bookletLayout
+            && a.punch == b.punch
+            && a.enhancedGloss == b.enhancedGloss
+            && a.skipBlankPages == b.skipBlankPages
+            && a.mirror == b.mirror
+            && a.bannerSheet == b.bannerSheet
+            && a.blankCovers == b.blankCovers
+            && a.frontCoverTray == b.frontCoverTray
+            && a.backCoverTray == b.backCoverTray
+            && a.separatorsAfterEachSet == b.separatorsAfterEachSet
+            && a.separatorTray == b.separatorTray
+            && a.accounting == b.accounting
+            && a.imageShift?.side1 == b.imageShift?.side1
+            && a.imageShift?.side2 == b.imageShift?.side2
     }
+
     public func hash(into hasher: inout Hasher) {
-        hasher.combine(jobName); hasher.combine(copies); hasher.combine(fold)
+        hasher.combine(jobName)
+        hasher.combine(copies)
+        hasher.combine(colour)
+        hasher.combine(duplex)
+        hasher.combine(paper)
+        hasher.combine(tray)
+        hasher.combine(jobType)
+        hasher.combine(fold)
+        hasher.combine(squareFold)
+        hasher.combine(trimBooklet)
+        hasher.combine(bookletLayout)
+        hasher.combine(punch)
+        hasher.combine(enhancedGloss)
+        hasher.combine(skipBlankPages)
+        hasher.combine(mirror)
+        hasher.combine(bannerSheet)
+        hasher.combine(blankCovers)
+        hasher.combine(frontCoverTray)
+        hasher.combine(backCoverTray)
+        hasher.combine(separatorsAfterEachSet)
+        hasher.combine(separatorTray)
+        hasher.combine(accounting)
+        hasher.combine(imageShift?.side1)
+        hasher.combine(imageShift?.side2)
     }
 
     /// True when this job needs the driver at all. Anything else is better sent
@@ -161,6 +232,9 @@ public struct DriverJobRequest: Hashable, Sendable {
         if frontCoverTray != nil && backCoverTray != nil
             && frontCoverTray != backCoverTray { return true }
         if separatorsAfterEachSet || imageShift != nil || accounting != nil { return true }
+        if punch != .none || enhancedGloss || skipBlankPages || mirror || bannerSheet { return true }
+        if blankCovers && (frontCoverTray != nil || backCoverTray != nil) { return true }
+        if tray == "tray-6" || tray == "tray-7" { return true }
         return false
     }
 }
@@ -181,6 +255,16 @@ public enum DriverOptionBuilder {
         o["XRColorCorrection"] = request.colour ? "Auto" : "Gray"
         if let paper = request.paper { o["PageSize"] = ppdPageSize(paper) }
         if let tray = request.tray { o["InputSlot"] = ppdTray(tray) }
+
+        o["XRBannerSheet"] = request.bannerSheet ? "AtStart" : "None"
+        switch request.punch {
+        case .none: break
+        case .swedish: o["XRPunchOption"] = "SwedishPunch"
+        case .coil: o["XRPunchOption"] = "CoilPunch"
+        }
+        if request.enhancedGloss { o["XRGlossLevel"] = "Enhanced" }
+        if request.skipBlankPages { o["XRSkipBlankPages"] = "True" }
+        if request.mirror { o["MirrorPrint"] = "True" }
 
         applyJobType(request.jobType, to: &o)
         applyFold(request.fold, to: &o)
@@ -233,6 +317,10 @@ public enum DriverOptionBuilder {
             o["XRBannerSheet"] = "None"
         case .sampleSet:
             o["XRJobType"] = "Proof"
+        case .store(let mailbox):
+            o["XRJobType"] = "StoreInFolder"
+            o["XRJobMailbox"] = String(max(1, min(500, mailbox)))
+            o["XRStoreFileInFolderOptions"] = "Private"
         case .delayed(let date):
             o["XRJobType"] = "Delay"
             let formatter = DateFormatter()
@@ -299,8 +387,8 @@ public enum DriverOptionBuilder {
             o["XRCoverOption"] = front == back ? "Same" : "Different"
             o["XRPageInputSlot"] = ppdTray(front)
         }
-        o["XRFrontCoverKind"] = "Blank"
-        o["XRBackCoverKind"] = "Blank"
+        o["XRFrontCoverKind"] = request.blankCovers ? "Blank" : "ImagedFront"
+        o["XRBackCoverKind"] = request.blankCovers ? "Blank" : "ImagedFrontAndBack"
     }
 
     /// IPP tray keywords are `tray-1`; the PPD calls them `Tray1`, and the
@@ -320,6 +408,11 @@ public enum DriverOptionBuilder {
     }
 
     static func ppdPageSize(_ paper: PaperSize) -> String {
+        if paper.ippKeyword.hasPrefix("custom_") || paper.isEnvelope {
+            let w = paper.ippSize.xDimension.millimetres.value
+            let h = paper.ippSize.yDimension.millimetres.value
+            return String(format: "Custom.%.2fx%.2fmm", locale: Locale(identifier: "en_US_POSIX"), w, h)
+        }
         switch paper.name {
         case "A3": return "A3"
         case "A4": return "A4"

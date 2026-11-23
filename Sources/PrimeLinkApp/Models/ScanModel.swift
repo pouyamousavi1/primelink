@@ -17,6 +17,12 @@ final class ScanModel {
     var resolution: Int = 300
     var duplex = false
     var intent: ScanIntent = .document
+    var brightness = 0
+    var contrast = 0
+    var sharpen = 0
+    var fileSize: ScanFileSize = .normal
+    var makeSearchable = false
+    private(set) var finishedMessage: String?
     var asJPEG = false
     /// nil scans the whole area the source allows.
     var regionPaper: PaperSize?
@@ -79,6 +85,7 @@ final class ScanModel {
     func scan() async {
         guard let caps = capabilities else { return }
         phase = .scanning(page: 0)
+        finishedMessage = nil
 
         var settings = ScanSettings(
             source: source,
@@ -88,6 +95,19 @@ final class ScanModel {
             duplex: duplex && canDuplex,
             format: asJPEG ? "image/jpeg" : "application/pdf"
         )
+        // Omit the device defaults rather than overriding its normal processing.
+        func adjustment(_ value: Int, in range: ScanAdjustRange?) -> Int? {
+            guard let range else { return nil }
+            let clamped = min(range.max, max(range.min, value))
+            let stepped = range.min + ((clamped - range.min) / range.step) * range.step
+            return stepped == range.normal ? nil : stepped
+        }
+        settings.brightness = adjustment(brightness, in: caps.brightness)
+        settings.contrast = adjustment(contrast, in: caps.contrast)
+        settings.sharpen = adjustment(sharpen, in: caps.sharpen)
+        if let range = caps.compressionFactor {
+            settings.compressionFactor = adjustment(fileSize.compression(in: range), in: range)
+        }
         if let paper = regionPaper {
             settings.region = (
                 width: ScanUnits.from(paper.ippSize.xDimension.millimetres),
@@ -106,6 +126,19 @@ final class ScanModel {
                     return ScannedDocument(
                         data: result.data, format: document.format, index: document.index)
                 }
+            }
+            if makeSearchable && !asJPEG {
+                for index in documents.indices {
+                    do {
+                        let original = documents[index]
+                        let searchable = try await SearchablePDF.make(from: original.data)
+                        documents[index] = ScannedDocument(
+                            data: searchable, format: original.format, index: original.index)
+                    } catch {
+                        finishedMessage = "Saved the scan, but OCR failed: \(error). The original PDF was kept."
+                    }
+                }
+                if finishedMessage == nil { finishedMessage = "Text made searchable on this Mac." }
             }
             let urls = try write(documents)
             phase = .finished(files: urls)

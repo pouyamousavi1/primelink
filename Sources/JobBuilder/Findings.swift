@@ -13,6 +13,10 @@ public struct Finding: Hashable, Sendable, Identifiable {
     }
 
     public enum Code: String, Hashable, Sendable {
+        case bypassSizeOutOfRange
+        case bypassTrayRequired
+        case envelopeLoading
+        case extraLongSheet
         case unrecognisedPageSize
         case noSheetSizeForPage
         case noShortEdgeTray

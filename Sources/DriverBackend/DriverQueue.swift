@@ -42,6 +42,20 @@ public struct DriverQueue: Hashable, Sendable {
     public var supportsSquareFold: Bool {
         defaults["XRSquareFoldTrimmer"] == "True" && options["XRSquareFoldOption"] != nil
     }
+    public var supportsCoilPunch: Bool {
+        supports("XRPunchOption", "CoilPunch")
+            && (defaults["XRGBCAdvancedPunch"].map { $0 != "False" } ?? false)
+    }
+    /// Oversized feeder trays need both a fitted feeder and a PPD choice.
+    public var extraTrays: [String] {
+        let candidates: [String]
+        switch defaults["XRHCF"] {
+        case "OHCF2": candidates = ["tray-6", "tray-7"]
+        case "OHCF": candidates = ["tray-6"]
+        default: return []
+        }
+        return candidates.filter { supports("InputSlot", DriverOptionBuilder.ppdTray($0)) }
+    }
     public var supportsSecurePrint: Bool { supports("XRJobType", "Secure") }
     public var supportsAccounting: Bool { options["XRAccountingSystem"] != nil }
     public var installedFinisher: String? { defaults["XRFinisher"] }
@@ -51,6 +65,8 @@ public enum DriverQueueError: Error, CustomStringConvertible {
     case noQueueFound
     case wrongModel(queue: String, boundTo: String)
     case toolFailed(String, Int32, String)
+    case unsafeValue(String)
+    case administratorCancelled
 
     public var description: String {
         switch self {
@@ -61,14 +77,43 @@ public enum DriverQueueError: Error, CustomStringConvertible {
                  + "Jobs sent through it would have most of their settings discarded."
         case .toolFailed(let tool, let status, let output):
             return "\(tool) exited \(status): \(output)"
+        case .unsafeValue(let value):
+            return "Unsafe print queue option: \(value). Only letters, digits and underscores are allowed."
+        case .administratorCancelled:
+            return "Print queue update cancelled at the administrator prompt."
         }
     }
 }
 
-/// Reads the local CUPS configuration. Read-only: it runs `lpstat` and
-/// `lpoptions`, never `lpadmin`.
+/// Reads CUPS with `lpstat` and `lpoptions`; only `applyInstallables` uses
+/// `lpadmin`, behind the macOS administrator prompt.
 public struct DriverQueueFinder: Sendable {
     public init() {}
+
+    /// Restrict every token before it crosses the privileged shell boundary.
+    public static func lpadminCommand(queue: String, values: [String: String]) throws -> String {
+        for token in [queue] + values.keys.sorted() + values.values.sorted() {
+            guard !token.isEmpty, token.utf8.allSatisfy({
+                (65...90).contains($0) || (97...122).contains($0)
+                    || (48...57).contains($0) || $0 == 95
+            }) else { throw DriverQueueError.unsafeValue(token) }
+        }
+        return (["/usr/sbin/lpadmin", "-p", queue] + values.keys.sorted().flatMap {
+            ["-o", "\($0)=\(values[$0]!)"]
+        }).joined(separator: " ")
+    }
+
+    /// Changing the system queue requires the owner's administrator approval.
+    public func applyInstallables(_ values: [String: String], to queue: DriverQueue) throws {
+        let command = try Self.lpadminCommand(queue: queue.name, values: values)
+        do {
+            try run("/usr/bin/osascript", [
+                "-e", "do shell script \"\(command)\" with administrator privileges",
+            ])
+        } catch DriverQueueError.toolFailed(_, _, let output) where output.contains("-128") {
+            throw DriverQueueError.administratorCancelled
+        }
+    }
 
     public func discover() throws -> [DriverQueue] {
         let listing = try run("/usr/bin/lpstat", ["-v"])
