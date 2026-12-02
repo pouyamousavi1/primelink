@@ -21,7 +21,7 @@ struct PresetStoreTests {
 
         try store.save([Preset(name: "Course handbook", configuration: .booklet(
             BookletPreset(copies: 3, colour: .monochrome, binding: .leftToRight,
-                          maxSheets: 12, shrinkToSafeArea: true)))])
+                          shrinkToSafeArea: true)))])
 
         let loaded = store.load()
         #expect(loaded.count == 1)
@@ -30,7 +30,6 @@ struct PresetStoreTests {
             Issue.record("expected a booklet configuration"); return
         }
         #expect(restored.copies == 3)
-        #expect(restored.maxSheets == 12)
         #expect(restored.shrinkToSafeArea)
     }
 
@@ -75,7 +74,7 @@ struct PresetStoreTests {
     func summaries() {
         let booklet = Preset(name: "x", configuration: .booklet(
             BookletPreset(copies: 2, colour: .monochrome, binding: .leftToRight,
-                          maxSheets: 15, shrinkToSafeArea: false)))
+                          shrinkToSafeArea: false)))
         #expect(booklet.summary.contains("Black & white"))
         #expect(booklet.summary.contains("2 copies"))
 

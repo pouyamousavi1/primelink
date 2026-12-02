@@ -38,12 +38,10 @@ struct CalibrationTests {
         var c = DeviceCalibration.primeLinkC9065
         c.backSideRotate180 = true
         c.rotation = .clockwise
-        c.hardwareSheetLimit = 10
 
         let applied = c.apply(to: BookletOptions())
         #expect(applied.backSideRotate180 == true)
         #expect(applied.rotation == .clockwise)
-        #expect(applied.maxSheetsPerSignature == 10)
     }
 
     @Test("a tighter user limit is never loosened by calibration")
@@ -66,12 +64,12 @@ struct CalibrationTests {
                 "28 is within what the stitcher takes, so it must be honoured")
     }
 
-    @Test("a choice beyond the stitcher's ceiling is capped, because it would jam")
-    func hardwareCeilingIsEnforced() {
+    @Test("a choice beyond the stitcher's ceiling is honoured; the job builder warns instead")
+    func hardwareCeilingIsNotClamped() {
         var options = BookletOptions()
         options.maxSheetsPerSignature = 60
         let applied = DeviceCalibration.primeLinkC9065.apply(to: options)
-        #expect(applied.maxSheetsPerSignature == 30)
+        #expect(applied.maxSheetsPerSignature == 60)
     }
 
     @Test("an unsaved store falls back to the measured defaults")

@@ -197,6 +197,17 @@ struct BookletJobBuilderTests {
         #expect(covered == Array(0 ..< job.plan.sides.count))
     }
 
+    @Test("no sheet limit: a long document stays one booklet and warns past the stitcher")
+    func unlimitedStaysOneBooklet() throws {
+        let caps = try Fixture.liveCapabilities()
+        let job = try #require(try? BookletJobBuilder.build(
+            request(pages: 200, maxSheets: .max),
+            capabilities: caps, calibration: calibration).get())
+        #expect(job.bookletCount == 1)
+        #expect(job.plan.signatures.map(\.sheetCount) == [50])
+        #expect(job.findings.contains { $0.code == .overStapleCapacity })
+    }
+
     @Test("padding to a multiple of four is reported, not silent")
     func blanksReported() throws {
         let caps = try Fixture.liveCapabilities()

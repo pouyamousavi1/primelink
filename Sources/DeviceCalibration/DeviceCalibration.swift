@@ -101,10 +101,8 @@ public struct DeviceCalibration: Codable, Hashable, Sendable {
         o.rotation = rotation
         o.backSideRotate180 = backSideRotate180
         o.emissionOrder = emissionOrder
-        // Clamp to what the stitcher can physically take, never to the
-        // preference — reducing someone's explicit choice to a default, with
-        // nothing said, is how a control comes to look broken.
-        o.maxSheetsPerSignature = min(o.maxSheetsPerSignature, hardwareSheetLimit)
+        // No clamp to hardwareSheetLimit: the user chose one booklet at any
+        // length; the job builder warns when it is past the stitcher's capacity.
         return o
     }
 }

@@ -108,17 +108,6 @@ private struct BookletSettings: View {
                     }
                     .pickerStyle(.segmented).labelsHidden().frame(width: 240)
                 }
-                GridRow {
-                    SettingLabel("Sheets per booklet")
-                    HStack(spacing: 8) {
-                        Stepper(value: $model.maxSheets, in: 1 ... model.hardwareSheetLimit) {
-                            Text("\(model.maxSheets)").monospacedDigit()
-                        }
-                        .frame(width: 110)
-                        Text("up to \(model.hardwareSheetLimit) on ordinary paper")
-                            .font(.system(size: 10)).foregroundStyle(.tertiary)
-                    }
-                }
                 WatermarkSettings()
                 GridRow {
                     SettingLabel("Margins")
@@ -706,7 +695,7 @@ private struct PreviewToggle: View {
     /// Everything that changes the imposed result. Binding and margins alter
     /// the geometry; copies and colour do not, so they are left out.
     private var previewKey: String {
-        "\(model.showPreview)-\(model.binding)-\(model.maxSheets)-"
+        "\(model.showPreview)-\(model.binding)-"
             + "\(model.shrinkToSafeArea)-\(model.document?.url.path ?? "")"
     }
 }

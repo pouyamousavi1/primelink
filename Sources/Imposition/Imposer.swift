@@ -55,7 +55,7 @@ public enum Imposer {
         guard pageCount > 0 else { return [] }
 
         let totalSheets = (pageCount + 3) / 4
-        let count = (totalSheets + limit - 1) / limit
+        let count = (totalSheets - 1) / limit + 1   // no overflow at limit == .max
         let base = totalSheets / count
         let remainder = totalSheets % count
 

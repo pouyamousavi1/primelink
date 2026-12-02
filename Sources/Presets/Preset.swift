@@ -62,15 +62,13 @@ public struct BookletPreset: Codable, Hashable, Sendable {
     public var copies: Int
     public var colour: ColourChoice
     public var binding: BindingDirection
-    public var maxSheets: Int
     public var shrinkToSafeArea: Bool
 
     public init(copies: Int, colour: ColourChoice, binding: BindingDirection,
-                maxSheets: Int, shrinkToSafeArea: Bool) {
+                shrinkToSafeArea: Bool) {
         self.copies = copies
         self.colour = colour
         self.binding = binding
-        self.maxSheets = maxSheets
         self.shrinkToSafeArea = shrinkToSafeArea
     }
 
@@ -78,7 +76,6 @@ public struct BookletPreset: Codable, Hashable, Sendable {
         var parts = [colour == .colour ? "Colour" : "Black & white"]
         if copies > 1 { parts.append("\(copies) copies") }
         if binding == .rightToLeft { parts.append("right-to-left") }
-        parts.append("max \(maxSheets) sheets")
         return parts.joined(separator: " · ")
     }
 }

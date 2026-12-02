@@ -336,12 +336,18 @@ public enum BookletJobBuilder {
         // 91-105 and 15 at 106-128 (User Guide p.309), and nothing in IPP
         // reports what weight is actually loaded — so a thick booklet gets one
         // quiet line rather than a guess.
-        if let biggest = plan.signatures.map(\.sheetCount).max(), biggest > 20 {
+        if let biggest = plan.signatures.map(\.sheetCount).max(),
+           biggest > calibration.hardwareSheetLimit {
+            findings.append(Finding(
+                .warning, .overStapleCapacity,
+                "\(biggest) sheets in one booklet is more than the stitcher's "
+                    + "\(calibration.hardwareSheetLimit)-sheet capacity on ordinary paper.",
+                remedy: "It will still be sent as one booklet; it may staple poorly or jam."))
+        } else if let biggest = plan.signatures.map(\.sheetCount).max(), biggest > 20 {
             findings.append(Finding(
                 .info, .bookletSplitIntoSignatures,
                 "\(biggest) sheets in one booklet. Fine on ordinary paper; if this is "
-                    + "heavier than about 90 g/m² the stitcher takes fewer.",
-                remedy: "Lower the sheets-per-booklet setting if it jams or staples poorly."))
+                    + "heavier than about 90 g/m² the stitcher takes fewer."))
         }
 
         if plan.totalBlanks > 0 {

@@ -26,6 +26,7 @@ public struct Finding: Hashable, Sendable, Identifiable {
         case colourDegraded
         case singleSheetWillNotStaple
         case bookletSplitIntoSignatures
+        case overStapleCapacity
         case blankPagesAdded
         case trayRunningLow
         case bookletTrayOverflow

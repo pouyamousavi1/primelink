@@ -130,7 +130,6 @@ final class AppModel {
     /// whatever the document already is", which only works for sizes that have
     /// a booklet sheet.
     var finishedSize: PaperSize? = .a4 { didSet { rebuild() } }
-    var maxSheets: Int = 15 { didSet { rebuild() } }
     var shrinkToSafeArea = false { didSet { rebuild() } }
 
     // MARK: - Plain document choices
@@ -342,7 +341,6 @@ final class AppModel {
         self.client = ippClient
         self.scan = ScanModel(host: saved)
         self.jobs = JobsModel(client: ippClient)
-        self.maxSheets = calibration.maxSheetsPerSignature
     }
 
     /// Points every client at a new address and re-reads everything.
@@ -447,7 +445,7 @@ final class AppModel {
         }
         plainJob = nil
         var options = BookletOptions()
-        options.maxSheetsPerSignature = maxSheets
+        options.maxSheetsPerSignature = .max   // always one booklet, never split
         if shrinkToSafeArea { options.safeAreaMargin = BookletOptions.deviceMargin }
 
         let request = BookletRequest(
@@ -481,7 +479,7 @@ final class AppModel {
         case .booklet:
             return .booklet(BookletPreset(
                 copies: copies, colour: colour, binding: binding,
-                maxSheets: maxSheets, shrinkToSafeArea: shrinkToSafeArea))
+                shrinkToSafeArea: shrinkToSafeArea))
         case .document:
             return .document(DocumentPreset(
                 copies: copies, colour: colour, duplex: duplex, staple: staple,
@@ -507,7 +505,6 @@ final class AppModel {
             copies = p.copies
             colour = p.colour
             binding = p.binding
-            maxSheets = p.maxSheets
             shrinkToSafeArea = p.shrinkToSafeArea
         case .document(let p):
             printMode = .document
